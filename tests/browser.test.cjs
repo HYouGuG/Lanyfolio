@@ -240,10 +240,29 @@ test('Bookmarklet preserves escaping and fragments',()=>{
   vm.runInNewContext(code.slice(11),{location,document:{title},encodeURIComponent});
   valid(location.href);
 });
-test('Manifest names packaged assets, uses activeTab only',()=>{
+test('Manifest names packaged assets, uses activeTab and nativeMessaging',()=>{
   const manifest=require('../extension/manifest.json');
-  assert.deepEqual(manifest.permissions,['activeTab']);
+  assert.deepEqual(manifest.permissions,['activeTab','nativeMessaging']);
   for(const name of [...Object.values(manifest.icons),manifest.action.default_popup]){
     assert.ok(fs.existsSync(path.join(__dirname,'../extension',name)));
   }
+});
+
+test('Native host matches the packaged extension identity',()=>{
+  const key=Buffer.from(require('../extension/manifest.json').key,'base64');
+  const id=require('node:crypto').createHash('sha256').update(key).digest('hex').slice(0,32)
+    .replace(/./g,x=>'abcdefghijklmnop'[parseInt(x,16)]);
+  assert.ok(fs.readFileSync(path.join(__dirname,'../src/native.rs'),'utf8').includes('chrome-extension://'+id+'/'));
+});
+test('Group links preserve titles as text and open only web URLs in new tabs',()=>{
+  const element=()=>({children:[],append(x){this.children.push(x)}});
+  const box=element();
+  const render=vm.runInNewContext(popup.slice(0,popup.indexOf("if($('#refresh')"))+'\nrenderGroups',
+    {URL,document:{createElement:element}});
+  render(box,[{name:'<b>Work</b>',links:[{title:'<test>',url},{url:'file:///C:/private'}]}]);
+  const [head,link]=box.children[0].children;
+  assert.ok(head.textContent.startsWith('<b>Work</b>'));
+  assert.equal(box.children[0].children.length,2);
+  assert.equal(link.textContent,'<test>');
+  assert.equal(link.target,'_blank');
 });

@@ -29,7 +29,7 @@ cargo test --release --locked scale -- --ignored --nocapture
 
 ## 实现说明
 
-- src/browsers.rs 读取 Windows StartMenuInternet 中的桌面浏览器，提取可执行文件图标。界面只提交浏览器序号，后端解析已存书签并以单个参数启动该浏览器。
+- src/browsers.rs 读取 Windows StartMenuInternet 中的桌面浏览器，提取可执行文件图标。界面只提交浏览器序号，后端解析已存书签并为多配置的 Edge、Chrome、Brave 和 Vivaldi 添加对应的 --profile-directory 参数。
 - ui/display.js 管理浏览器图标浮层、深浅主题、图标尺寸和侧栏宽度。外观配置保存在应用配置目录内的 appearance.json。
 
 - ui/folders.js 从完整的分类路径构建树形目录。分类树、顶部路径和书签卡片共用一份配色，展开、折叠和筛选时保持一致。颜色只用于显示，不写入快捷方式或书签索引。
@@ -40,7 +40,7 @@ cargo test --release --locked scale -- --ignored --nocapture
 - src/icons.rs 按主机名读取当前库的 `.leafmark/icons` 目录。更新时由四个后台线程使用 WinHTTP 获取站点图标，缺少常规 favicon 时解析首页的图标链接。WebView2 将图像解码后输出 最大 96 × 96 的 PNG，写入前再次校验当前库、书签和主机名。点击书签图标更新单个站点，顶部按钮更新当前页。自动补全缺失图标默认关闭。
 - tools/cache_edge_icons.py 可按已有书签的主机名，从本机 Edge 的 Favicons 数据库复制已缓存的 PNG。参数为 `--library` 和 `--user-data`，默认只显示匹配数量，`--apply` 仅补充缺失文件。工具不随应用分发。
 - src/desktop.rs 处理文件选择、打开浏览器、协议注册和界面命令。src/main.rs 负责独立窗口、单实例转发和顺序执行文件操作的后台线程。
-- extension 目录为 Chromium Manifest V3 扩展，使用 activeTab 取得用户主动选择的网页。ui/app.js 中还包含书签栏按钮脚本。
+- extension 目录为 Chromium Manifest V3 扩展，使用 activeTab 取得用户主动选择的网页。通过 nativeMessaging 与 src/native.rs 通信，固定扩展 ID，需要开启浏览器接入。只返回常用分组名与网页标题、网址。旧版扩展升级时需移除后重新加载。ui/app.js 中还包含书签栏按钮脚本。
 - 窗口配置默认存入 %LOCALAPPDATA%\Lanyfolio。需要隔离测试时，可在程序旁新建空文件 portable.flag，配置会改存到同目录的 profile 文件夹。该模式下仍请使用单独的测试书签库，避免同时写入同一个目录。
 - 文件夹下的 .leafmark/index.json 作为元数据索引。正常切换库和退出均保留 .url 和索引文件。若索引损坏，程序会备份损坏内容并尝试从快捷方式重建。仅靠 .url 文件无法恢复访问记录、标签、星标和备注。
 
@@ -51,3 +51,7 @@ cargo test --release --locked scale -- --ignored --nocapture
 tools/import_edge.py 是本次迁移所用的本地工具，使用 Python 3.12 读取 Edge 的 Default、Profile 1、Profile 2 三个配置的 Bookmarks 文件和本地显示名称。它按来源保留收藏夹、重复项、标题和添加时间。只有空书签库可以执行写入。默认仅检查数量，`--apply` 用于导入，`--verify` 用于在导入后核对文件。核对时必须使用同一时点的源文件和未编辑的书签库。程序发布包不含个人书签。
 
 应用图标由 assets.cjs 中的自定义路径生成。它同时更新扩展图标、Windows 资源、欢迎页标志及 ui/lanyfolio.svg。
+
+## 版本管理
+
+从 v0.0.1 建立本地 Git 基线。发布时同步更新 Cargo.toml、Cargo.lock、extension/manifest.json 与使用说明，设置页版本从 Cargo 读取。运行 Rust 与 Node 测试、打包、检查文件后提交并添加同名 vX.Y.Z 标签。构建缓存、发布目录和归档不加入版本库。

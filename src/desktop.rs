@@ -18,7 +18,7 @@ const REG_PATH: &str = r"Software\Classes\lanyfolio";
 fn registration() -> String {
     format!("\"{}\" \"%1\"", env::current_exe().unwrap().display())
 }
-fn registered() -> bool {
+pub(crate) fn registered() -> bool {
     RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(format!(r"{REG_PATH}\shell\open\command"))
         .and_then(|k| k.get_value::<String, _>(""))
@@ -39,7 +39,9 @@ fn register(enable: bool) -> Result<()> {
         key.create_subkey(r"shell\open\command")?
             .0
             .set_value("", &registration())?;
+        crate::native::configure(true)?;
     } else if registered() {
+        crate::native::configure(false)?;
         hk.delete_subkey_all(REG_PATH)?;
     }
     Ok(())
@@ -133,6 +135,30 @@ impl App {
             "browsers" => {
                 self.browsers=crate::browsers::installed();
                 return Ok(Value::Array(self.browsers.iter().map(|b|b.display()).collect()));
+            }
+            "exportSettings" => {
+                let Some(path)=FileDialog::new().set_title("导出显示设置").add_filter("JSON",&["json"])
+                    .set_file_name("Lanyfolio-settings.json").save_file() else{return Ok(Value::Null)};
+                if !path.extension().is_some_and(|s|s.eq_ignore_ascii_case("json")){return Err("请选择 JSON 文件".into())}
+                let prefs=self.dispatch(&json!({"op":"appearance"}))?;
+                let mode=view_mode(&fs::read_to_string(&self.view).unwrap_or_default());
+                let data=json!({"format":"lanyfolio-settings-1","width":prefs["width"].as_u64().unwrap_or(0),
+                    "dark":req["dark"]==true,"mode":mode});
+                atomic(&path,&serde_json::to_vec_pretty(&data)?,true)?;
+                return Ok(json!(true));
+            }
+            "importSettings" => {
+                let Some(path)=FileDialog::new().set_title("导入显示设置").add_filter("JSON",&["json"])
+                    .pick_file() else{return Ok(Value::Null)};
+                if path.metadata()?.len()>8192 {return Err("设置文件过大".into())}
+                let prefs:Value=serde_json::from_slice(&fs::read(path)?)?;
+                let mode=text(&prefs,"mode");
+                if prefs["format"]!="lanyfolio-settings-1" || !prefs["dark"].is_boolean()
+                    || !prefs["width"].as_u64().is_some_and(|n|n==0||(205..=520).contains(&n))
+                    || view_mode(mode)!=mode {return Err("无法识别显示设置".into())}
+                self.dispatch(&json!({"op":"appearance","width":prefs["width"],"dark":prefs["dark"]}))?;
+                atomic(&self.view,mode.as_bytes(),true)?;
+                return Ok(prefs);
             }
             "appearance" => {
                 if let Some(width)=req["width"].as_u64(){

@@ -1,0 +1,63 @@
+use crate::{files::*,desktop,groups,appdir};
+use std::{env,fs,path::PathBuf,io::{Read,Write},process::{Command,Stdio}};
+use serde_json::{Value,json};
+use winreg::{enums::HKEY_CURRENT_USER,RegKey};
+
+pub const ORIGIN:&str="chrome-extension://adjcoflnifcdmkiifkdechjocdbchced/";
+const HOST:&str="com.lanyfolio.desktop";
+
+pub fn configure(enable:bool)->Result<()>{
+    let hk=RegKey::predef(HKEY_CURRENT_USER);
+    let manifest=appdir()?.join("native-host.json");
+    if enable{
+        let data=json!({"name":HOST,"description":"Lanyfolio","type":"stdio",
+            "path":env::current_exe()?,"allowed_origins":[ORIGIN]});
+        atomic(&manifest,&serde_json::to_vec(&data)?,true)?;
+    }
+    for browser in [r"Google\Chrome",r"Microsoft\Edge"]{
+        let path=format!(r"Software\{browser}\NativeMessagingHosts\{HOST}");
+        if enable{
+            hk.create_subkey(&path)?.0.set_value("",&manifest.to_string_lossy().as_ref())?;
+        }else if hk.open_subkey(&path).and_then(|k|k.get_value::<String,_>("")).is_ok_and(|s|PathBuf::from(s)==manifest){
+            hk.delete_subkey(&path)?;
+        }
+    }
+    Ok(())
+}
+
+fn respond(req:&Value)->Result<Value>{
+    if !desktop::registered(){return Err("请先在软件设置中开启浏览器接入".into())}
+    match req["op"].as_str(){
+        Some("groups")=>{
+            let root:PathBuf=serde_json::from_slice(&fs::read(appdir()?.join("library.json"))?)?;
+            let groups=groups::for_extension(&root)?;
+            let start=req["offset"].as_u64().unwrap_or_default() as usize;
+            let json=serde_json::to_string(&groups)?;
+            let part:String=json.chars().skip(start).take(100000).collect();
+            Ok(json!({"done":start+part.chars().count()>=json.chars().count(),"part":part}))
+        }
+        Some("add")=>{
+            let raw=req["link"].as_str().ok_or("缺少网址")?;
+            capture(raw)?;
+            Command::new(env::current_exe()?).arg(raw).stdin(Stdio::null())
+                .stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+            Ok(json!({"ok":true}))
+        }
+        _=>Err("未知请求".into())
+    }
+}
+pub fn serve()->Result<()>{
+    let mut input=std::io::stdin().lock();
+    let mut len=[0;4]; input.read_exact(&mut len)?;
+    let n=u32::from_le_bytes(len) as usize;
+    if n>128000 {return Err("请求过长".into())}
+    let mut data=vec![0;n];input.read_exact(&mut data)?;
+    let response=respond(&serde_json::from_slice(&data)?)
+        .unwrap_or_else(|_|json!({"error":"请检查浏览器接入和书签库设置"}));
+    let bytes=serde_json::to_vec(&response)?;
+    let mut out=std::io::stdout().lock();
+    out.write_all(&(bytes.len() as u32).to_le_bytes())?;
+    out.write_all(&bytes)?;
+    out.flush()?;
+    Ok(())
+}

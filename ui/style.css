@@ -389,3 +389,34 @@ footer{height:36px}
 .dark #toast{background:#345851}
 .dark #busy{background:#111a1ceb}
 .dark ::-webkit-scrollbar-thumb{background:#47615d}
+
+/* Integrated window controls */
+header{padding-right:134px}
+#caption{position:fixed;right:5px;top:13px;display:flex;z-index:12;gap:1px;align-items:center;border-left:1px solid var(--line);padding-left:6px}
+#caption button{padding:0;width:36px;height:35px;border-radius:7px;color:var(--ink);font:15px 'Segoe UI'}
+#caption button:hover{background:var(--pale)}
+#caption [data-win=close]{font-size:21px}
+#caption [data-win=close]:hover{background:#cc3743;color:white}
+#caption span{width:11px;height:11px;border:1px solid;border-radius:2px}
+.maximized #caption span{box-shadow:2px -2px 0 -1px var(--paper),2px -2px;width:10px;height:10px}
+.grip{position:fixed;z-index:100;inset:0}
+.grip:is(.n,.s){height:5px}.grip:is(.w,.e){width:5px}
+.grip:is(.nw,.ne,.se,.sw){width:9px;height:9px}
+.grip:is(.sw,.s,.se){top:auto}.grip:is(.ne,.e,.se){left:auto}
+.maximized .grip{display:none}
+@media(max-width:1160px){#pageIcons span,.search kbd{display:none}#pageIcons{width:34px;padding:0}}
+@media(max-width:930px){header{gap:4px;padding-left:12px}header .primary{padding-inline:8px}}
+.launch [data-browser]{position:relative}
+.launch b{position:absolute;right:-3px;bottom:-4px;min-width:16px;padding:0 2px;line-height:14px;border-radius:8px;background:#096960;color:#fff;border:1px solid white;font-size:10px}
+.group-grid{gap:11px}
+.group-head{min-height:42px;padding:3px 6px}
+.group-toggle{height:35px;font-size:14px;gap:7px}
+.group-symbol{width:25px;height:25px;border-radius:7px}
+.group-symbol .ic{width:16px;height:16px}
+.group-list{padding:3px}
+.group-list .card{height:46px;padding-block:0}
+.group-list .card+.card{margin-top:2px}
+.group-list .card .name{font-size:13px;line-height:18px}
+.group-list .card .site{line-height:16px;margin:0}
+.group-list .card .logo{width:28px;height:28px}
+.group-prompt{height:36px}

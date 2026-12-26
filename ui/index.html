@@ -8,6 +8,11 @@
 <style>/*STYLE*/</style>
 </head>
 <body>
+<div id="caption">
+<button data-win="min" title="最小化" aria-label="最小化">─</button>
+<button data-win="max" title="最大化或还原" aria-label="最大化或还原"><span></span></button>
+<button data-win="close" title="关闭" aria-label="关闭">×</button>
+</div>
 <template id="brand"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#106261"/><stop offset="1" stop-color="#062937"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#leaf)"/><path fill="#fffcf0" d="M 12 14 Q 12 12 14 13 Q 21 14 25 19 L 25 39 Q 36 37 51 42 Q 53 43 52 45 L 50 50 Q 49 52 47 51 Q 31 45 16 50 Q 12 51 12 47 Z"/><path fill="#73e6c1" d="M 29 36 L 29 28 Q 36 19 50 18 Q 52 18 52 20 L 52 31 Q 52 33 50 33 Q 38 32 29 36 Z"/><circle cx="34" cy="15" r="5.5" fill="#ffb958"/></svg>览页<span>Lanyfolio</span></div></template>
 <div id="welcome" hidden>
   <section>
@@ -70,8 +75,7 @@
     <nav id="folderNav"></nav>
     <div id="folders" aria-label="分类目录"></div>
     <div class="bottom">
-      <button data-act="connect"><i data-icon="puzzle"></i>浏览器助手<span id="connected"></span></button>
-      <button data-act="settings"><i data-icon="gear"></i>设置与导入导出</button>
+      <button data-act="settings"><i data-icon="gear"></i>软件设置<span id="connected"></span></button>
     </div>
   </aside>
   <div id="divider" role="separator" tabindex="0" aria-label="调整侧栏宽度" aria-orientation="vertical" title="拖动调整宽度，双击恢复默认"></div>

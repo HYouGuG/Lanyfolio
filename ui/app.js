@@ -474,24 +474,28 @@ async function openRow(row,browser){
   await request('open',{key:row.key,browser});await reload()
 }
 function settings(){
-  modal('设置与导入导出',`<section class="block"><h4>${ico('folder')}书签文件夹</h4><p>${h(lib.root)}</p>
+  modal('软件设置',`<section class="block"><h4>览页 Lanyfolio <small>v__VERSION__</small></h4>
+   <div class="line">${button('connect','浏览器助手','puzzle')}<span class="hint">${registered?'浏览器接入已开启':'浏览器接入未开启'}</span></div></section>
+   <section class="block"><h4>${ico('folder')}书签文件夹</h4><p>${h(lib.root)}</p>
    <p>切换文件夹会打开另一个书签库。原来的文件保留在原处。${lib.skipped?'已跳过 '+lib.skipped+' 个无效快捷方式或链接。':''}</p>
    <div class="line">${button('root','打开文件夹','open')+button('choose','切换文件夹','folder')}</div></section>
-   <section class="block"><h4>${ico('import')}浏览器书签</h4><p>导入 Chrome、Edge 或 Firefox 导出的 HTML 文件。保留原分类，自动跳过已有网址。导出不包含回收站。</p>
+   <section class="block"><h4>${ico('import')}导入与导出</h4><p>导入 Chrome、Edge 或 Firefox 导出的 HTML 文件。保留原分类，自动跳过已有网址。导出不包含回收站。</p>
    <div class="line">${button('import','导入 HTML','import')+button('export','导出 HTML','export')}</div></section>
+   <section class="block"><h4>${ico('gear')}显示设置</h4><p>备份或恢复主题、侧栏宽度和视图布局。不会修改书签库或浏览器接入权限。</p>
+   <div class="line">${button('importSettings','导入设置','import')+button('exportSettings','导出设置','export')}</div></section>
    <section class="block"><h4>${ico('globe')}网站图标</h4><p>图标缓存在书签文件夹的 .leafmark/icons 下。点击书签左侧图标可单独更新，顶部按钮可更新当前页。</p>
    <p>自动补全${autoIcons?'已开启':'已关闭'}。开启后，浏览书签时会向当前页缺少图标的网站请求图标，必要时访问首页和网站指定的图标资源。不会发送书签路径、标题或备注。</p>
    ${button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全','globe')}</section>
    <section class="block"><h4>${ico('lock')}本地数据</h4><p>备份时请复制整个书签文件夹，包括 .leafmark 目录中的标签、备注、访问记录和回收站。在资源管理器中改动后按 F5 刷新。</p>
-   <div class="hint">览页 0.0.1　·　Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</div></section>`);
+   <div class="hint">Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</div></section>`);
 }
 const bookmarklet="javascript:(()=>{if(!/^https?:$/.test(location.protocol)){alert('请在普通网页上使用览页');return}location.href='lanyfolio://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title.slice(0,500))})()";
 function connect(){
   modal('浏览器助手',`<section class="block"><h4>${ico('puzzle')}${registered?'已允许浏览器打开览页':'从浏览器收藏当前网页'}</h4>
-  <p>在当前 Windows 用户下注册 lanyfolio:// 链接。浏览器可唤起览页，你确认后才会保存。移动程序后请重新开启。也可以复制网址，在主界面按 Ctrl V 添加。</p>
-  ${button('toggleProtocol',registered?'关闭浏览器接入':'开启浏览器接入',null,registered?'outline':'primary')}</section>
+  <p>开启后，Chrome 和 Edge 扩展可读取常用分组中的网页标题和网址，并通过本机助手发送收藏请求。保存前需要你在览页确认。移动程序后请重新开启。</p>
+  ${button('toggleProtocol',registered?'关闭浏览器接入':'开启浏览器接入',null,registered?'outline':'primary')} ${button('settings','返回设置')}</section>
   <section class="block"><h4>方法一　Chrome / Edge 扩展</h4>
-  <ol><li>打开浏览器的扩展管理页，启用开发人员模式。</li><li>点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。</li><li>在网页上点击扩展图标，再点「在览页中保存」。</li></ol>
+  <ol><li>打开扩展管理页，启用开发人员模式。升级到 0.0.2 时请移除旧扩展并重新加载。</li><li>点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。</li><li>在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。</li></ol>
   ${button('extension','打开扩展文件夹','folder')}</section>
   <section class="block"><h4>方法二　书签栏按钮</h4><p>复制下方代码，在浏览器中新建名为「收藏到览页」的书签，把代码粘贴到网址栏并保存。浏览普通网页时点击此书签即可。</p>
   ${button('script','复制书签代码','copy')}</section>`);
@@ -577,6 +581,14 @@ async function action(e){
     case 'clear': input.value='';searchUI();page=0;input.focus();return query();
     case 'reset':input.value='';searchUI();return filter('');
     case 'settings':return settings();
+    case 'importSettings':case 'exportSettings':{
+      const prefs=await request(d.act,{dark:darkMode});
+      if(!prefs)return;
+      if(d.act==='importSettings'){
+        darkMode=prefs.dark;setAppearance();sizePanel(prefs.width);await reload();
+      }
+      closeDialog();return toast(d.act==='importSettings'?'已导入显示设置':'已导出显示设置');
+    }
     case 'connect':return connect();
     case 'script':return copyText(bookmarklet);
     case 'extension':return request('extension');

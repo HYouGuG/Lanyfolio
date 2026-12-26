@@ -121,7 +121,7 @@ struct Client {
 }
 impl Client {
     fn new()->Result<Self>{
-        let session=Internet::new(unsafe{WinHttpOpen(windows_sys::w!("Lanyfolio/0.0.1 (Website Icons)"),
+        let session=Internet::new(unsafe{WinHttpOpen(windows_sys::w!("Lanyfolio/0.0.2 (Website Icons)"),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,null(),null(),0)})?;
         check(unsafe{WinHttpSetTimeouts(session.0,2500,3500,3500,4000)})?;
         Ok(Self{session,started:Instant::now()})

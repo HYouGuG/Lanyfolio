@@ -219,3 +219,22 @@ impl Library {
         Ok(json!({"added":added, "names":self.groups.names()}))
     }
 }
+
+// The native host reads the last saved index without scanning or modifying the library.
+pub fn for_extension(root:&Path)->Result<Value>{
+    let groups=Groups::read(root)?;
+    if groups.is_empty(){return Ok(json!([]))}
+    let index=checked(root,DATA,false)?.join("index.json");
+    if link(&fs::symlink_metadata(&index)?){return Err("索引无效".into())}
+    let items:HashMap<String,crate::library::Mark>=serde_json::from_slice(&fs::read(index)?)?;
+    let by_id:HashMap<_,_>=items.iter().filter(|(k,_)|!k.starts_with(TRASH))
+        .filter_map(|(_,m)|Some((m.quick_id?,m))).collect();
+    Ok(Value::Array(groups.iter().map(|g|{
+        let links:Vec<_>=g.members.iter().filter_map(|id|{
+            let mark=by_id.get(id)?;
+            let url=crate::files::normalize(&mark.url).ok()?;
+            Some(json!({"title":mark.title,"url":url}))
+        }).collect();
+        json!({"name":g.name,"links":links})
+    }).collect()))
+}

@@ -18,7 +18,7 @@ function browserImage(raw){
 }
 async function readBrowsers(){
   const apps=await request('browsers');
-  browserApps=apps.map(({name,icon,edge},id)=>({id,name,edge,src:browserImage(icon)}));
+  browserApps=apps.map(({name,icon,edge,badge},id)=>({id,name,edge,badge,src:browserImage(icon)}));
 }
 function browserPage(width,total,page){
   const space=width-68;
@@ -46,7 +46,7 @@ function browseChoices(card,page=0){
   const arrow=(delta,icon,label)=>`<button data-flip="${page+delta}" aria-label="${label}" ${page+delta<0||page+delta>=pages?'disabled':''}>${ico(icon)}</button>`;
   layer.innerHTML=(pages>1?arrow(-1,'left','上一组浏览器'):'')+
     apps.slice(start,end).map(a=>`<button data-browser="${a.id}" aria-label="使用 ${h(a.name)} 打开" title="${h(a.name)}">
-      ${a.src?`<img alt="" draggable="false" src="${a.src}">`:h(a.name.slice(0,2))}</button>`).join('')+
+      ${a.src?`<img alt="" draggable="false" src="${a.src}">`:h(a.name.slice(0,2))}${a.badge?`<b>${a.badge}</b>`:''}</button>`).join('')+
     (pages>1?arrow(1,'right','下一组浏览器'):'');
 }
 function setAppearance(){
@@ -73,7 +73,38 @@ function sizePanel(width){
   divider.setAttribute('aria-valuenow',String(actual));
   if(view==='folder'&&folder)showHeading(folder);
 }
+function setupWindow(){
+  const send=cmd=>window.ipc.postMessage('window:'+cmd);
+  $('#caption').onclick=e=>{
+    const b=e.target.closest('[data-win]');
+    if(b)send(b.dataset.win);
+  };
+  for(const d of ['n','s','e','w','ne','nw','se','sw']){
+    const grip=document.createElement('div');
+    grip.className='grip '+d;
+    grip.style.cursor=d+'-resize';
+    grip.onmousedown=e=>{if(e.button===0)send(d)};
+    document.body.append(grip);
+  }
+  const draggable=el=>el.closest('.brand,header,#welcome')&&!el.closest('button,input,label,a,.start');
+  document.addEventListener('mousedown',e=>{
+    if(e.button!==0||!draggable(e.target))return;
+    if(e.detail===2){send('max');return}
+    const move=ev=>{
+      if(!(ev.buttons&1))return clear();
+      if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<3)return;
+      clear();send('drag');
+    };
+    const clear=()=>{
+      window.removeEventListener('mousemove',move);
+      window.removeEventListener('mouseup',clear);
+    };
+    window.addEventListener('mousemove',move);
+    window.addEventListener('mouseup',clear);
+  });
+}
 async function setupDisplay(){
+  setupWindow();
   const prefs=await request('appearance');
   darkMode=prefs.dark??matchMedia('(prefers-color-scheme: dark)').matches;
   setAppearance();sizePanel(prefs.width);

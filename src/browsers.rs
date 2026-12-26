@@ -9,6 +9,8 @@ pub struct Browser {
     exe: PathBuf,
     name: String,
     icon: String,
+    profile: Option<String>,
+    badge: usize,
 }
 
 fn executable(command: &str) -> Option<PathBuf> {
@@ -55,6 +57,27 @@ fn icon(path: &Path) -> String {
     }
 }
 
+fn profiles(exe: &Path) -> Vec<(String,String)> {
+    let Some(base)=std::env::var_os("LOCALAPPDATA") else {return vec![]};
+    let vendor=match exe.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase().as_str(){
+        "msedge.exe"=>r"Microsoft\Edge",
+        "chrome.exe"=>r"Google\Chrome",
+        "brave.exe"=>r"BraveSoftware\Brave-Browser",
+        "vivaldi.exe"=>"Vivaldi",
+        _=>return vec![],
+    };
+    let root=PathBuf::from(base).join(vendor).join("User Data");
+    let Some(state)=std::fs::read(root.join("Local State")).ok()
+        .and_then(|b|serde_json::from_slice::<Value>(&b).ok()) else {return vec![]};
+    let Some(info)=state["profile"]["info_cache"].as_object() else {return vec![]};
+    let mut rows:Vec<_>=info.iter().filter(|(key,_)|{
+        (key.as_str()=="Default" || key.strip_prefix("Profile ").is_some_and(|v|v.parse::<u32>().is_ok()))
+        && root.join(key).join("Preferences").is_file()
+    }).map(|(key,v)|(key.clone(),v["name"].as_str().filter(|n|!n.is_empty()).unwrap_or(key).to_owned())).collect();
+    rows.sort_by_key(|(key,_)|key.trim_start_matches("Profile ").parse::<u32>().unwrap_or(0));
+    rows
+}
+
 pub fn installed() -> Vec<Browser> {
     let mut list = Vec::new();
     let mut seen = HashSet::new();
@@ -70,7 +93,16 @@ pub fn installed() -> Vec<Browser> {
                 if !exe.is_file() || !seen.insert(exe.to_string_lossy().to_lowercase()) {continue}
                 let name=key.get_value::<String,_>("").ok()
                     .filter(|s|!s.is_empty()&&!s.starts_with('@')).unwrap_or(id);
-                list.push(Browser { name, icon:icon(&exe), exe });
+                let icon=icon(&exe);
+                let profiles=profiles(&exe);
+                if profiles.len()<2 {
+                    list.push(Browser { name, icon, exe, profile:None, badge:0 });
+                } else {
+                    for (i,(dir,label)) in profiles.into_iter().enumerate(){
+                        list.push(Browser{name:format!("{name} · {label}"),icon:icon.clone(),
+                            exe:exe.clone(),profile:Some(dir),badge:i+1});
+                    }
+                }
             }
         }
     }
@@ -83,14 +115,16 @@ impl Browser {
         self.exe.file_name().is_some_and(|n|n.eq_ignore_ascii_case("msedge.exe"))
     }
     pub fn display(&self)->Value {
-        json!({"name": self.name,"icon":self.icon,"edge":self.edge()})
+        json!({"name": self.name,"icon":self.icon,"edge":self.edge(),"badge":self.badge})
     }
     pub fn open(&self,raw:&str)->Result<()> {
         let url=stored_url(raw)?;
         if url==EDGE_SPLIT && !self.edge(){return Err("此页需要 Microsoft Edge".into())}
         if url.starts_with("file:///") && !url::Url::parse(&url)?.to_file_path()
             .map_err(|_|"本地路径无效")?.is_file() {return Err("本地文件不存在".into())}
-        Command::new(&self.exe).arg(url).spawn()?;
+        let mut cmd=Command::new(&self.exe);
+        if let Some(dir)=&self.profile {cmd.arg(format!("--profile-directory={dir}"));}
+        cmd.arg(url).spawn()?;
         Ok(())
     }
 }

@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 
 mod browsers;
+mod native;
 mod desktop;
 mod exchange;
 mod files;
@@ -25,6 +26,7 @@ use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 enum Message {
     Response(String),
     Capture(Value),
+    Window(String),
     Done,
 }
 fn appdir() -> Result<PathBuf> {
@@ -87,7 +89,9 @@ fn launch() -> Result<()> {
         .primary_monitor()
         .map(|m| m.size().to_logical::<f64>(m.scale_factor()))
         .unwrap_or(LogicalSize::new(1280., 800.));
+    if desktop::registered(){ let _=native::configure(true); }
     let window = WindowBuilder::new()
+        .with_decorations(false)
         .with_title("览页 Lanyfolio  ·  本地书签管理器")
         .with_window_icon(Icon::from_rgba(include_bytes!("../ui/mark.rgba").to_vec(), 64, 64).ok())
         .with_inner_size(LogicalSize::new(
@@ -98,6 +102,7 @@ fn launch() -> Result<()> {
         .build(&event_loop)?;
     let proxy = event_loop.create_proxy();
     let wake = proxy.clone();
+    let controls=proxy.clone();
     let (jobs, requests) = mpsc::sync_channel::<(u64, url::Url)>(64);
     let requests = std::sync::Arc::new(std::sync::Mutex::new(requests));
     for _ in 0..4 {
@@ -179,6 +184,7 @@ fn launch() -> Result<()> {
         }
     });
     let html = include_str!("../ui/index.html")
+        .replace("__VERSION__",env!("CARGO_PKG_VERSION"))
         .replace("/*STYLE*/", include_str!("../ui/style.css"))
         .replace("/*FOLDERS*/", include_str!("../ui/folders.js"))
         .replace("/*GROUPS*/", include_str!("../ui/groups.js"))
@@ -196,7 +202,9 @@ fn launch() -> Result<()> {
         .with_navigation_handler(move |_| !loaded.replace(true))
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            let _ = tx.send(Some(req.into_body()));
+            if let Some(cmd)=req.body().strip_prefix("window:"){
+                let _=controls.send_event(Message::Window(cmd.to_owned()));
+            }else{let _ = tx.send(Some(req.into_body()));}
         })
         .build(&window)?;
     let mut queue = vec![];
@@ -210,6 +218,24 @@ fn launch() -> Result<()> {
             } => {
                 window.set_visible(false);
                 let _ = stop.send(None);
+            }
+            Event::UserEvent(Message::Window(cmd))=>{
+                use tao::window::ResizeDirection::*;
+                match cmd.as_str(){
+                    "min"=>window.set_minimized(true),
+                    "max"=>window.set_maximized(!window.is_maximized()),
+                    "close"=>{window.set_visible(false);let _=stop.send(None);}
+                    "drag"=>{let _=window.drag_window();}
+                    d if !window.is_maximized()=>{
+                        let dir=match d {"n"=>North,"s"=>South,"e"=>East,"w"=>West,
+                            "ne"=>NorthEast,"nw"=>NorthWest,"se"=>SouthEast,"sw"=>SouthWest,_=>return};
+                        let _=window.drag_resize_window(dir);
+                    }
+                    _=>{}
+                }
+            }
+            Event::WindowEvent{event:WindowEvent::Resized(_),..}=>{
+                let _=view.evaluate_script(&format!("document.documentElement.classList.toggle('maximized',{})",window.is_maximized()));
             }
             Event::UserEvent(Message::Done) => *flow = ControlFlow::Exit,
             Event::UserEvent(Message::Response(reply)) => {
@@ -232,6 +258,10 @@ fn launch() -> Result<()> {
     })
 }
 fn main() {
+    if env::args_os().nth(1).is_some_and(|a|a==native::ORIGIN){
+        let _=native::serve();
+        return;
+    }
     if let Err(e) = launch() {
         rfd::MessageDialog::new()
             .set_title("览页")

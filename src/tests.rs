@@ -171,6 +171,10 @@ fn quick_groups_follow_individual_shortcuts_and_reopen() {
     let all = json!({"view":"groups"});
     let mut lib = dir.lib();
     assert_eq!(lib.groups.names(), ["阅读","每日工作"]);
+    let ext=crate::groups::for_extension(&dir.0).unwrap();
+    assert_eq!(ext[0]["name"],"阅读");
+    assert_eq!(ext[0]["links"].as_array().unwrap().len(),2);
+    assert_eq!(ext[1]["links"][0],json!({"title":sample().title,"url":sample().url}));
     assert_eq!(lib.query(&all)["items"][0]["key"], first);
     assert_eq!(lib.query(&all)["total"],3);
     assert_eq!(lib.query(&json!({"view":"groups","q":"每日 笔记"}))["total"],1);

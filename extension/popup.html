@@ -12,13 +12,31 @@ small{display:block;font:12px/1.6 "Segoe UI",sans-serif;overflow:hidden;text-ove
 a{display:block;text-decoration:none;background:#087f6b;color:white;text-align:center;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
 a:hover{background:#076959} a[hidden]{display:none}
 p{color:#687e77;margin:12px 0 0;font-size:12px}
+
+body{width:318px;padding:15px;color-scheme:light dark;background:white}
+header{justify-content:flex-start}header small{margin-left:auto}
+section{margin:12px 0 8px}
+h3{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin:16px 0 6px}
+button{font:inherit;font-size:12px;color:#078774;border:0;background:transparent;cursor:pointer}
+details{border-bottom:1px solid #d8e6e3;padding:4px 0}
+summary{cursor:pointer;font-weight:600;padding:5px}
+#groups{max-height:300px;overflow:auto}
+#groups a{text-align:left;display:block;background:transparent;color:inherit;padding:5px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#groups a:hover,summary:hover{background:#e7f5f0;border-radius:6px}
+#groups small{padding:4px 12px}
+#manual{display:flex;gap:5px}#manual[hidden]{display:none}
+input{min-width:0;flex:1;border:1px solid #98ada7;border-radius:7px;padding:7px}
+@media(prefers-color-scheme:dark){body{background:#121f20;color:#e1f1ef}section,#groups a:hover,summary:hover{background:#203234}section,details{border-color:#324648}p,small{color:#adc1bf}button{color:#6fd7c1}}
 </style>
 </head>
 <body>
 <header><img src="icon32.png" width="27" height="27" alt="">收藏到览页</header>
 <section><strong id="title">正在获取当前网页…</strong><small id="url"></small></section>
 <a id="send" hidden>在览页中保存</a>
-<p id="help">首次使用请先在览页的「浏览器助手」中开启浏览器接入。</p>
+<form id="manual" hidden><input type="url" required placeholder="粘贴 http 或 https 网址" aria-label="网址"><button>继续</button></form>
+<p id="help"></p>
+<h3>常用分组<button id="refresh">刷新</button></h3>
+<div id="groups">正在连接览页…</div>
 <script src="popup.js"></script>
 </body>
 </html>
