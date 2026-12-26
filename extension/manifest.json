@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "version": "0.0.1",
+  "name": "收藏到览页",
+  "description": "把当前网页的标题和网址交给本机的览页桌面程序，确认后保存为 .url 文件。",
+  "permissions": ["activeTab"],
+  "icons": {"16":"icon16.png","32":"icon32.png","48":"icon48.png","128":"icon128.png"},
+  "action": {
+    "default_title":"收藏到览页",
+    "default_popup":"popup.html",
+    "default_icon":{"16":"icon16.png","32":"icon32.png","48":"icon48.png"}
+  },
+  "commands":{"_execute_action":{"suggested_key":{"default":"Alt+Shift+L"}}}
+}

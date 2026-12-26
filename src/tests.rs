@@ -1,0 +1,491 @@
+use crate::{
+    exchange,
+    files::*,
+    library::{Library, Mark},
+};
+use serde_json::json;
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Instant,
+};
+struct Temp(PathBuf);
+impl Temp {
+    fn new() -> Self {
+        static N: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "lanyfolio-测试-{}-{}-{}",
+            std::process::id(),
+            now(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&path).unwrap();
+        Temp(path)
+    }
+    fn lib(&self) -> Library {
+        Library::load(self.0.clone()).unwrap()
+    }
+}
+impl Drop for Temp {
+    fn drop(&mut self) {
+        if self.0.parent() == Some(std::env::temp_dir().as_path())
+            && self
+                .0
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("lanyfolio-测试-")
+        {
+            fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+}
+fn sample() -> Mark {
+    Mark {
+        title: "中文/示例 *".into(),
+        url: "https://example.org/a?x=1&y=2".into(),
+        star: true,
+        tags: vec!["资料".into(), "Rust".into()],
+        note: "中文笔记 <>\"&".into(),
+        ..Default::default()
+    }
+}
+#[test]
+fn internet_shortcut_and_cache() {
+    let p = Temp::new();
+    let mut lib = p.lib();
+    let key = lib.save("", "", sample(), false).unwrap();
+    lib.commit().unwrap();
+    assert!(key.ends_with(".url"));
+    let path = p.0.join(&key);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "[InternetShortcut]\r\nURL=https://example.org/a?x=1&y=2\r\n"
+    );
+    assert!(p.lib().items[&key].star);
+    let utf: Vec<u8> = "\u{feff}[InternetShortcut]\r\nUrl=https://example.org/新页面\r\n"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    fs::write(&path, utf).unwrap();
+    assert!(lib.verify(&key).is_err());
+    assert!(p.lib().items[&key].url.contains("%E6%96%B0"));
+    fs::remove_file(path).unwrap();
+    assert!(p.lib().items.is_empty());
+}
+#[test]
+fn explorer_moves_and_renames() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    let before = l.save("", "", sample(), false).unwrap();
+    l.commit().unwrap();
+    fs::create_dir(p.0.join("外部移动")).unwrap();
+    let after = "外部移动/更新标题.url";
+    fs::rename(p.0.join(before), p.0.join(after)).unwrap();
+    let moved = p.lib();
+    let m = &moved.items[after];
+    assert_eq!(m.title, "更新标题");
+    assert_eq!(m.note, sample().note);
+    assert!(m.star);
+    assert_eq!(moved.query(&json!({"q":"更新标题 笔记"}))["total"], 1);
+}
+#[test]
+fn desktop_commands() {
+    let p = Temp::new();
+    let home = Temp::new();
+    fs::write(
+        home.0.join("library.json"),
+        serde_json::to_vec(&p.0).unwrap(),
+    )
+    .unwrap();
+    let mut app = crate::desktop::App::new(&home.0);
+    app.dispatch(&json!({"op":"init"})).unwrap();
+    app.dispatch(&json!({"op":"mode","mode":"list"})).unwrap();
+    let key = app.dispatch(&json!({"op":"save","item":sample()})).unwrap();
+    app.dispatch(&json!({"op":"bulk","keys":[key],"action":"tag","tag":"已读"}))
+        .unwrap();
+    let mut app = crate::desktop::App::new(&home.0);
+    let state = app.dispatch(&json!({"op":"init"})).unwrap();
+    assert_eq!(state["mode"], "list");
+    assert_eq!(state["library"]["tags"]["已读"], 1);
+    assert_eq!(
+        app.dispatch(&json!({"op":"query","tag":"已读"})).unwrap()["total"],
+        1
+    );
+}
+#[test]
+fn direct_folder_excludes_children_before_search_and_paging() {
+    let dir = Temp::new();
+    let mut lib = dir.lib();
+    lib.folder("create", "", "收藏夹栏").unwrap();
+    lib.folder("create", "收藏夹栏", "Game").unwrap();
+    lib.folder("create", "收藏夹栏/Game", "攻略").unwrap();
+    for (folder,title) in [("收藏夹栏","直属"),("收藏夹栏/Game","游戏"),("收藏夹栏/Game/攻略","教程")] {
+        lib.save("",folder,Mark { title:title.into(), ..sample() },true).unwrap();
+    }
+    let mut q=json!({"view":"folder","folder":"收藏夹栏"});
+    assert_eq!(lib.query(&q)["total"],3);
+    q["directOnly"]=json!(true);
+    let data=lib.query(&q);
+    assert_eq!(data["total"],1);
+    assert_eq!(data["items"][0]["item"]["title"], "直属");
+    q["q"]=json!("游戏");
+    assert_eq!(lib.query(&q)["total"],0);
+    q["folder"]=json!("收藏夹栏/Game");
+    assert_eq!(lib.query(&q)["total"],1);
+    assert!(!dir.0.join("收藏夹栏/本级书签").exists());
+}
+#[test]
+fn bookmark_view_persists_across_restarts() {
+    let home = Temp::new();
+    let mut app = crate::desktop::App::new(&home.0);
+    assert_eq!(app.dispatch(&json!({"op":"init"})).unwrap()["mode"], "grid");
+    for mode in ["compact", "list", "grid", "compact"] {
+        app.dispatch(&json!({"op":"mode", "mode":mode})).unwrap();
+        app = crate::desktop::App::new(&home.0);
+        assert_eq!(app.dispatch(&json!({"op":"init"})).unwrap()["mode"], mode);
+    }
+    fs::write(home.0.join("view.txt"), "unknown").unwrap();
+    assert_eq!(app.dispatch(&json!({"op":"state"})).unwrap()["mode"], "grid");
+}
+#[test]
+fn quick_groups_follow_individual_shortcuts_and_reopen() {
+    let dir = Temp::new();
+    let mut lib = dir.lib();
+    let first = lib.save("", "", sample(), false).unwrap();
+    let other = lib.save("", "", sample(), true).unwrap();
+    lib.commit().unwrap();
+    let original_file = fs::read(dir.0.join(&first)).unwrap();
+    let create = json!({"action":"create","name":" 工作 ","keys":[first,first]});
+    assert_eq!(lib.change_group(&create).unwrap()["added"], 1);
+    assert!(lib.change_group(&create).is_err());
+    assert!(lib.change_group(&json!({"action":"create","name":"  ","keys":[]})).is_err());
+    assert!(lib.change_group(&json!({"action":"add","group":"工作","keys":[other,"不存在"]})).is_err());
+    assert_eq!(lib.query(&json!({"excludeGroup":"工作"}))["items"][0]["key"], other);
+    assert_eq!(fs::read(dir.0.join(&first)).unwrap(), original_file);
+    lib.change_group(&json!({"action":"create","name":"阅读","keys":[other,first]})).unwrap();
+    lib.change_group(&json!({"action":"first","group":"阅读","key":first})).unwrap();
+    lib.change_group(&json!({"action":"move","group":"阅读","to":0})).unwrap();
+    lib.change_group(&json!({"action":"rename","group":"工作","name":"每日工作"})).unwrap();
+    let all = json!({"view":"groups"});
+    let mut lib = dir.lib();
+    assert_eq!(lib.groups.names(), ["阅读","每日工作"]);
+    assert_eq!(lib.query(&all)["items"][0]["key"], first);
+    assert_eq!(lib.query(&all)["total"],3);
+    assert_eq!(lib.query(&json!({"view":"groups","q":"每日 笔记"}))["total"],1);
+    lib.folder("create","","资料").unwrap();
+    let changed = Mark { title:"改名".into(), ..sample() };
+    let moved = lib.save(&first,"资料",changed,true).unwrap();
+    lib.folder("rename","资料","新分类").unwrap();
+    let moved = moved.replacen("资料/", "新分类/", 1);
+    assert_eq!(lib.query(&all)["items"][2]["key"],moved);
+    lib.bulk_one(&moved,"trash",&json!({})).unwrap();
+    lib.commit().unwrap();
+    let mut lib = dir.lib();
+    assert_eq!(lib.query(&all)["total"],1);
+    let trash = lib.items.keys().find(|k| k.starts_with(TRASH)).unwrap().clone();
+    lib.bulk_one(&trash,"restore",&json!({})).unwrap();
+    lib.commit().unwrap();
+    assert_eq!(lib.query(&all)["total"],3);
+    lib.change_group(&json!({"action":"detach","group":"阅读","key":moved})).unwrap();
+    lib.change_group(&json!({"action":"remove","group":"阅读"})).unwrap();
+    let lib = dir.lib();
+    assert_eq!(lib.query(&all)["items"][0]["key"],moved);
+    assert_eq!(lib.query(&all)["total"],1);
+    assert_eq!(lib.items.len(),2);
+    assert!(lib.verify(&other).is_ok() && lib.verify(&moved).is_ok());
+}
+
+#[test]
+fn quick_group_paging_and_expansion() {
+    let dir = Temp::new();
+    let mut lib = dir.lib();
+    let keys: Vec<_> = (0..33).map(|i| lib.save("", "", Mark {
+        title:format!("资料 {i}"),..sample()
+    },true).unwrap()).collect();
+    lib.change_group(&json!({"action":"create","name":"常用","keys":keys})).unwrap();
+    let page = lib.query(&json!({"view":"groups","groupPages":{"常用":1}}));
+    assert_eq!(page["items"].as_array().unwrap().len(),3);
+    assert_eq!(page["items"][0]["key"],keys[30]);
+    lib.change_group(&json!({"action":"expand","group":"常用","expanded":false})).unwrap();
+    let lib = dir.lib();
+    let page = lib.query(&json!({"view":"groups"}));
+    assert_eq!(page["groups"][0]["count"],33);
+    assert_eq!(page["items"],json!([]));
+    let matches = lib.query(&json!({"view":"groups","q":"资料 32"}));
+    assert_eq!(matches["items"][0]["key"],keys[32]);
+    assert_eq!(lib.query(&json!({"view":"groups"}))["items"],json!([]));
+    let path = dir.0.join(DATA).join("groups.json");
+    fs::write(&path, b"broken").unwrap();
+    let mut lib = dir.lib();
+    assert!(lib.groups.error.is_some());
+    assert!(lib.change_group(&json!({"action":"create","name":"工作","keys":[]})).is_err());
+    assert_eq!(fs::read(path).unwrap(), b"broken");
+    assert_eq!(lib.items.len(),33);
+}
+#[test]
+fn cached_website_icons() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let library = Temp::new();
+    let home = Temp::new();
+    fs::write(home.0.join("library.json"), serde_json::to_vec(&library.0).unwrap()).unwrap();
+    let mut app = crate::desktop::App::new(&home.0);
+    assert_eq!(app.dispatch(&json!({"op":"init"})).unwrap()["autoIcons"], false);
+    let key = app.dispatch(&json!({"op":"save","item":sample()})).unwrap();
+    let mut second = sample();
+    second.url = "https://example.org/other".into();
+    app.dispatch(&json!({"op":"save","item":second})).unwrap();
+    let query = json!({"op":"query"});
+    let page = app.dispatch(&query).unwrap();
+    assert_eq!(page["items"][0]["iconHost"], "example.org");
+    assert!(page["icons"]["example.org"].is_null());
+    assert!(!library.0.join(DATA).join("icons").exists());
+    let png = format!("data:image/png;base64,{}", STANDARD.encode(include_bytes!("../extension/icon32.png")));
+    let mut save = json!({"op":"saveIcon","key":key,"host":"example.org","root":library.0,"png":png});
+    assert_eq!(app.icon_source(&save).unwrap().as_str(),"https://example.org/");
+    app.dispatch(&save).unwrap();
+    assert!(library.0.join(DATA).join("icons/site-example.org.png").is_file());
+    for (key, value) in [("root",json!(home.0)),("host",json!("example.com")),("png",json!("data:image/png;base64,AA=="))] {
+        let old = std::mem::replace(&mut save[key], value);
+        assert!(app.dispatch(&save).is_err());
+        save[key] = old;
+    }
+    app.dispatch(&json!({"op":"autoIcons","enable":true})).unwrap();
+    let mut reopened = crate::desktop::App::new(&home.0);
+    assert_eq!(reopened.dispatch(&json!({"op":"init"})).unwrap()["autoIcons"],true);
+    let page = reopened.dispatch(&query).unwrap();
+    assert_eq!(page["icons"],json!({"example.org":png}));
+    assert_eq!(page["total"],2);
+}
+#[test]
+fn organize_restore_and_delete() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    l.folder("create", "", "资料库").unwrap();
+    l.folder("create", "资料库", "艺术").unwrap();
+    let key = l.save("", "", sample(), false).unwrap();
+    l.bulk_one(&key, "move", &json!({"folder":"资料库/艺术"}))
+        .unwrap();
+    assert!(l.folder("remove", "资料库", "").is_err());
+    l.folder("rename", "资料库", "素材").unwrap();
+    let key = format!("素材/艺术/{key}");
+    l.bulk_one(&key, "trash", &json!({})).unwrap();
+    l.commit().unwrap();
+    let mut l = p.lib();
+    assert_eq!(l.summary()["counts"][5], 1);
+    let k = l.items.keys().next().unwrap().clone();
+    l.folder("remove", "素材/艺术", "").unwrap();
+    l.bulk_one(&k, "restore", &json!({})).unwrap();
+    let mut m = l.items[&key].clone();
+    m.url = "https://example.com/".to_owned();
+    m.title = "示例".to_owned();
+    let redir = l.save(&key, "", m, true).unwrap();
+    assert!(!p.0.join(key).exists());
+    assert_eq!(
+        read_shortcut(&p.0.join(&redir)).unwrap(),
+        "https://example.com/"
+    );
+    l.bulk_one(&redir, "trash", &json!({})).unwrap();
+    let k = l.items.keys().next().unwrap().clone();
+    l.bulk_one(&k, "purge", &json!({})).unwrap();
+    assert!(p.lib().items.is_empty())
+}
+#[test]
+fn duplicates_and_search() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    let a = l.save("", "", sample(), false).unwrap();
+    assert!(l.save("", "", sample(), false).is_err());
+    let b = l.save("", "", sample(), true).unwrap();
+    assert_ne!(a, b);
+    l.commit().unwrap();
+    assert_eq!(
+        l.query(&json!({"view":"duplicates","q":"Rust 笔记 EXAMPLE"}))["total"],
+        2
+    );
+    assert_eq!(l.query(&json!({"tag":"资料"}))["total"], 2);
+    assert_eq!(l.query(&json!({"tag":"no"}))["total"], 0);
+}
+#[test]
+fn browser_urls() {
+    let (title,u)=capture("lanyfolio://add?title=%E4%BD%A0%E5%A5%BD%20%26%20%22Test%22&url=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D%2520%23top").unwrap();
+    assert_eq!(title, "你好 & \"Test\"");
+    assert_eq!(u, "https://example.com/a?x=1&y=%20#top");
+    for raw in [
+        "lanyfolio://delete?url=https://example.com",
+        "lanyfolio://add?url=file:///a",
+        "lanyfolio://add?url=javascript:alert(1)",
+        "lanyfolio://add?url=https://example.com/%0AURL=foo",
+    ] {
+        assert!(capture(raw).is_err())
+    }
+    for name in ["CON", ".", "a:b", "..", "var.", "b\\c", "f/g", "NUL.txt"] {
+        assert!(component(name).is_err());
+        assert!(component(&clean_name(name)).is_ok())
+    }
+}
+#[test]
+fn highlight_only_the_site_domain() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    for (i,(url, domain)) in [
+        ("https://www.bilibili.com/video/x", Some("bilibili.com")),
+        ("https://space.bilibili.com:8888/123", Some("bilibili.com")),
+        ("https://news.example.com.cn/?q=bilibili.com", Some("example.com.cn")),
+        ("https://pages.user.github.io/", Some("user.github.io")),
+        ("http://127.0.0.1:8080/", Some("127.0.0.1")),
+        ("http://[::1]:8080/", Some("[::1]")),
+        ("http://localhost/", Some("localhost")),
+        (EDGE_SPLIT, None),
+        ("file:///D:/site.html", None),
+    ].into_iter().enumerate() {
+        let title = format!("site-{i}");
+        let m = Mark { title: title.clone(), url: url.into(), ..Mark::default() };
+        l.save("", "", m, false).unwrap();
+        let result = l.query(&json!({"q":title}));
+        let row = &result["items"][0];
+        assert_eq!(row["domain"].as_str(), domain);
+        assert_eq!(row["item"]["url"], url);
+    }
+}
+#[test]
+fn domain_sort_groups_subdomains_and_sorts_titles_before_paging() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    let rows = [
+        ("Local", "file:///D:/site.html"),
+        ("Z", "https://space.bilibili.com:8888/1"),
+        ("B", "http://a.example.com.cn/"),
+        ("A", "https://www.bilibili.com/2"),
+        ("C", "https://z.apple.com/"),
+        ("Edge", EDGE_SPLIT),
+    ];
+    for (title, url) in rows {
+        let m = Mark { title: title.into(), url: url.into(), ..Mark::default() };
+        l.save("", "", m, false).unwrap();
+    }
+    l.commit().unwrap();
+    let mut l = p.lib();
+    let result = l.query(&json!({"sort":"domain"}));
+    let titles: Vec<_> = result["items"].as_array().unwrap().iter()
+        .map(|row| row["item"]["title"].as_str().unwrap()).collect();
+    assert_eq!(titles, ["C", "A", "Z", "B", "Edge", "Local"]);
+
+    for i in 0..60 {
+        let m = Mark {
+            title: format!("T{i:02}"),
+            url: format!("https://{i}.bilibili.com/"),
+            ..Mark::default()
+        };
+        l.save("", "", m, false).unwrap();
+    }
+    let page = l.query(&json!({"sort":"domain","page":1}));
+    assert_eq!(page["items"][0]["item"]["title"], "T58");
+    assert_eq!(page["items"][1]["item"]["title"], "T59");
+    assert_eq!(page["items"][2]["item"]["title"], "Z");
+    assert_eq!(page["items"][3]["domain"], "example.com.cn");
+}
+
+#[test]
+fn domain_sort_keeps_exact_duplicates_together() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    for (title, suffix) in [("A", 1), ("B", 2), ("C", 1), ("D", 2)] {
+        let m = Mark {
+            title: title.into(),
+            url: format!("https://example.com/{suffix}"),
+            ..Mark::default()
+        };
+        l.save("", "", m, true).unwrap();
+    }
+    l.commit().unwrap();
+    let result = l.query(&json!({"view":"duplicates","sort":"domain"}));
+    let items = result["items"].as_array().unwrap();
+    assert_eq!(items.len(), 4);
+    assert_eq!(items[0]["item"]["url"], items[1]["item"]["url"]);
+    assert_eq!(items[2]["item"]["url"], items[3]["item"]["url"]);
+}
+
+#[test]
+fn edge_special_favorites_and_local_pages() {
+    let p=Temp::new();
+    let mut l=p.lib();
+    for (i,addr) in [EDGE_SPLIT,"file:///D:/saved%20pages/notes.html"].iter().enumerate() {
+        let mut m=sample();
+        m.url=addr.to_string();
+        m.title=format!("历史书签 {i}");
+        let k=l.save("","",m,false).unwrap();
+        assert_eq!(read_shortcut(&p.0.join(&k)).unwrap(),*addr);
+        assert!(capture(&format!("lanyfolio://add?url={addr}")).is_err());
+    }
+    l.commit().unwrap();
+    let restored=p.lib();
+    assert_eq!(restored.summary()["counts"][0],2);
+    for addr in ["file:///C:/folder/tool.exe","file://host/share/n.html","edge://settings/","javascript:void(0)"]{
+        assert!(stored_url(addr).is_err());
+    }
+}
+#[test]
+fn html_exchange() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    l.folder("create", "", "图片 & 设计").unwrap();
+    l.save("", "图片 & 设计", sample(), false).unwrap();
+    let html = exchange::export(&l);
+    let q = Temp::new();
+    let mut dst = q.lib();
+    exchange::import(&mut dst, &html).unwrap();
+    exchange::import(&mut dst, &html).unwrap();
+    let m = dst.items.values().next().unwrap();
+    assert_eq!(dst.items.len(), 1);
+    assert_eq!(m.url, sample().url);
+    assert_eq!(m.note, sample().note);
+    assert!(m.star);
+    assert!(dst.dirs.contains("图片 & 设计"));
+    exchange::import(&mut dst,r#"<DL><p><DT><H3>书签栏</H3><DL><p><DT><A HREF="https://rust-lang.org/">语言</A><DT><A HREF="javascript:alert(1)">unsafe</A></DL></DL>"#).unwrap();
+    assert_eq!(dst.items.len(), 2);
+    assert!(dst.dirs.contains("书签栏"));
+}
+#[test]
+fn directory_boundaries() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    for k in ["..", "C:", "foo/bar", DATA, r"foo\bar"] {
+        assert!(l.folder("create", "", k).is_err())
+    }
+    assert!(l.save("", "../outside", sample(), false).is_err());
+    fs::write(p.0.join("other.txt"), "keep").unwrap();
+    assert!(l.bulk_one("other.txt", "purge", &json!({})).is_err());
+    assert!(p.0.join("other.txt").is_file());
+}
+#[test]
+#[ignore = "writes 10,000 shortcuts to an isolated test folder"]
+fn scale() {
+    let p = Temp::new();
+    let mut l = p.lib();
+    let start = Instant::now();
+    for j in 0..50 {
+        let folder = format!("分类{j}");
+        l.folder("create", "", &folder).unwrap();
+        for i in 0..200 {
+            let m = Mark {
+                title: format!("文档 {j}-{i}"),
+                url: format!("https://example.com/{j}/{i}"),
+                ..sample()
+            };
+            l.save("", &folder, m, true).unwrap();
+        }
+    }
+    l.commit().unwrap();
+    drop(l);
+    eprintln!("write {:?}", start.elapsed());
+    let start = Instant::now();
+    let l = p.lib();
+    eprintln!("reload {:?}", start.elapsed());
+    let start = Instant::now();
+    let data = l.query(&json!({"q":"文档 rust","page":166}));
+    assert_eq!(data["total"], 10000);
+    assert_eq!(data["items"].as_array().unwrap().len(), 40);
+    eprintln!("search + pagination {:?}", start.elapsed());
+}

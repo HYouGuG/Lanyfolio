@@ -1,0 +1,62 @@
+﻿param([switch]$Offline, [string]$OutputDirectory = 'dist')
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$tools = Join-Path $PSScriptRoot '.build'
+$localCargo = Join-Path $tools 'cargo\bin\cargo.exe'
+if ((Test-Path -LiteralPath "$tools\portable\bin\cargo.exe") -and (Test-Path -LiteralPath "$tools\portable\bin\dlltool.exe")) {
+    $env:CARGO_HOME = "$tools\cargo"
+    $env:PATH = "$tools\portable\bin;$env:PATH"
+    $env:CARGO_TARGET_DIR = "$tools\target"
+    $env:RUSTFLAGS = '-C linker=rust-lld.exe -C linker-flavor=ld.lld -C link-self-contained=yes -C dlltool=dlltool.exe'
+} elseif ((Test-Path -LiteralPath $localCargo) -and (Test-Path -LiteralPath "$tools\rustup")) {
+    $env:CARGO_HOME = "$tools\cargo"
+    $env:RUSTUP_HOME = "$tools\rustup"
+    $env:PATH = "$tools\cargo\bin;$env:PATH"
+    $llvm = Get-ChildItem -LiteralPath $tools -Directory -Filter 'llvm-mingw-*' | Select-Object -First 1
+    if ($llvm) {
+        $env:PATH = "$($llvm.FullName)\bin;$env:PATH"
+        $env:RUSTFLAGS = '-C linker=rust-lld.exe -C linker-flavor=ld.lld -C link-self-contained=yes'
+    }
+}
+$hostTriple = (rustc -vV | Select-String -Pattern '^host: ').Line.Substring(6)
+if ($hostTriple -notin 'x86_64-pc-windows-gnu','x86_64-pc-windows-msvc') { throw 'Choose an x64 Windows Rust toolchain.' }
+$flags = @('--locked')
+if ($Offline) { $flags += '--offline' }
+cargo build --release @flags
+if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
+$meta = cargo metadata --format-version 1 --filter-platform $hostTriple @flags | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Unable to get Cargo metadata' }
+$dist = Join-Path $PSScriptRoot $OutputDirectory
+$dir = Join-Path $dist '览页'
+$extension = Join-Path $dir 'extension'
+New-Item -ItemType Directory -Force -Path $extension | Out-Null
+Copy-Item -LiteralPath (Join-Path $meta.target_directory 'release\lanyfolio.exe') -Destination "$dir\览页.exe" -Force
+Copy-Item -LiteralPath "$PSScriptRoot\使用说明.txt" -Destination $dir -Force
+Get-ChildItem -LiteralPath "$PSScriptRoot\extension" -File | Copy-Item -Destination $extension -Force
+if ($hostTriple.EndsWith('gnu')) {
+    $wv = $meta.packages | Where-Object name -eq 'webview2-com-sys' | Select-Object -First 1
+    $dll = Join-Path (Split-Path -Parent $wv.manifest_path) 'x64\WebView2Loader.dll'
+    Copy-Item -LiteralPath $dll -Destination $dir -Force
+}
+$notices = [System.Text.StringBuilder]::new()
+[void]$notices.AppendLine('Lanyfolio - third-party software notices')
+[void]$notices.AppendLine('Microsoft Edge WebView2 Loader - Microsoft Corporation')
+[void]$notices.AppendLine('https://www.nuget.org/packages/Microsoft.Web.WebView2/')
+$seen = @{}
+foreach ($p in $meta.packages) {
+    if ($p.name -eq 'lanyfolio') {continue}
+    [void]$notices.AppendLine("`n--- $($p.name) $($p.version) | $($p.license) | https://crates.io/crates/$($p.name)/$($p.version)")
+    $folder = Split-Path -Parent $p.manifest_path
+    foreach ($doc in (Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING|NOTICE)' })) {
+        $hash = (Get-FileHash -LiteralPath $doc.FullName).Hash
+        if (!$seen[$hash]) {
+            $seen[$hash] = $p.name
+            [void]$notices.AppendLine([System.IO.File]::ReadAllText($doc.FullName))
+        } else {
+            [void]$notices.AppendLine("$($doc.Name) as included for $($seen[$hash])")
+        }
+    }
+}
+[System.IO.File]::WriteAllText("$dir\THIRD_PARTY.txt", $notices.ToString())
+Compress-Archive -LiteralPath $dir -DestinationPath "$dist\Lanyfolio-Windows-x64.zip" -Force
+Get-ChildItem -LiteralPath $dist

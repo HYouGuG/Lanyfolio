@@ -1,0 +1,249 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const popup = fs.readFileSync(path.join(__dirname, '../extension/popup.js'), 'utf8');
+const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
+const groups = fs.readFileSync(path.join(__dirname, '../ui/groups.js'), 'utf8');
+const folders = fs.readFileSync(path.join(__dirname, '../ui/folders.js'), 'utf8');
+const display = fs.readFileSync(path.join(__dirname, '../ui/display.js'), 'utf8');
+test('Browser picker pages show each installed browser once without dropping the last item',()=>{
+  const page=vm.runInNewContext(display+'\nbrowserPage');
+  for(const width of [175,190,225,320,800]){
+    for(const total of [1,2,3,7,23]){
+      const seen=[];
+      const pages=page(width,total,0).pages;
+      for(let i=0;i<pages;i++){
+        const {start,end}=page(width,total,i);
+        for(let n=start;n<Math.min(end,total);n++)seen.push(n);
+      }
+      assert.deepEqual(seen,Array.from({length:total},(_,i)=>i));
+    }
+  }
+});
+const url = 'https://example.org/a?x=1&b=%E4%BD%A0#test';
+const title = '学习资料 & Test "a"';
+function bookmarkHarness(){
+  const row={
+    key:'资料/A.url',folder:'资料',domain:'example.org',iconHost:'www.example.org',
+    item:{title:'A <示例>',url:'https://www.example.org/path',tags:['设计'],star:true,visits:1}
+  };
+  const state={
+    URL,view:'all',mode:'compact',multi:false,selected:new Set(),sort:'new',
+    rows:[row],iconTile:host=>'[icon '+host+']',ico:s=>'['+s+']',color:()=>'',input:{value:''}
+  };
+  const escape=app.slice(app.indexOf('const h ='),app.indexOf('const icons='));
+  const cards=app.slice(app.indexOf('function shortDate('),app.indexOf('function render('));
+  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,searchOpen,groupPages,setFolders,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
+}
+test('The folder tree keeps nested branches and distinct sibling/ancestor colours, even when initially collapsed',()=>{
+  const api=bookmarkHarness();
+  const root='Edge · 用户配置 1', child=root+'/收藏夹栏', game=child+'/Game', deep=game+'/MCmod/教程';
+  const dirs={[deep]:1,[game+'/MCmod']:2,[game]:4,[child+'/Work']:3,[child]:7,[root]:7,'Edge · 用户配置 2':0};
+  api.setFolders({root:'demo',folders:dirs});
+  const {roots,nodes}=api.getTree();
+  const node=nodes.get(root);
+  assert.equal(roots.length,2);
+  assert.equal(node.children[0].dir,child);
+  assert.notEqual(nodes.get(child).tone,node.tone);
+  assert.notEqual(nodes.get(game).tone,nodes.get(child+'/Work').tone);
+  assert.notEqual(nodes.get(game).tone,node.tone);
+  const before=api.folderStyle(deep);
+  assert.ok(before.includes(nodes.get(deep).tone));
+  assert.doesNotMatch(api.folderBranch(node,deep),/MCmod/);
+  api.expandPath(deep);
+  const html=api.folderBranch(node,deep);
+  assert.equal((html.match(/tree-children/g)||[]).length,4);
+  assert.equal((html.match(/tree-node ancestor/g)||[]).length,4);
+  assert.equal((html.match(/aria-current="page"/g)||[]).length,1);
+  assert.equal(api.pathParts(deep).at(-2).path,game+'/MCmod');
+  assert.equal(api.folderStyle(deep),before);
+  api.collapsed.add(game);
+  assert.doesNotMatch(api.folderBranch(node,deep),/MCmod/);
+  assert.equal(api.folderStyle(deep),before);
+});
+test('Direct bookmarks precede real children and do not double-subtract grandchildren',()=>{
+  const api=bookmarkHarness();
+  api.setFolders({root:'demo',folders:{A:319,'A/Game':25,'A/Game/MCmod':2,'A/Work':256}});
+  const {nodes}=api.getTree();
+  assert.equal(nodes.get('A').direct,38);
+  assert.equal(nodes.get('A/Game').direct,23);
+  const html=api.folderBranch(nodes.get('A'),'A');
+  assert.ok(html.indexOf('data-direct="A"')<html.indexOf('data-folder="A/Game"'));
+  assert.match(html,/本级书签<\/span>\s*<span class="num">38</);
+  assert.doesNotMatch(html,/data-direct="A\/Work"/);
+  assert.equal(nodes.size,4);
+});
+test('Direct folder tint follows cards across search, regular views and quick groups',()=>{
+  const {state,row,card,setFolders,folderStyle}=bookmarkHarness();
+  setFolders({root:'demo',folders:{'资料':1,'资料/示例':1,'其他':1}});
+  const style=folderStyle('资料/示例');
+  assert.match(style,/--folder-tone:#[0-9a-f]{6}/);
+  assert.notEqual(style,folderStyle('资料'));
+  for(const view of ['all','folder','recent','groups','trash']){
+    state.view=view;
+    for(const mode of ['list','compact','grid']){
+      state.mode=mode;
+      assert.ok(card({...row,folder:'资料/示例'},0).includes(style));
+      assert.ok(!card({...row,folder:'其他'},1).includes(style));
+      assert.doesNotMatch(card({...row,folder:''},2),/--folder-tone/);
+    }
+  }
+});
+test('Many siblings reuse the palette safely, nested names are escaped and matched by exact path',()=>{
+  const {folderTree,folderBranch}=bookmarkHarness();
+  const dirs={'Foo':1,'Foobar':2,'Foo/甲&乙':1};
+  for(let i=0;i<80;i++)dirs['Foo/'+i]=1;
+  const {nodes}=folderTree(dirs);
+  assert.equal(nodes.get('Foo').children.length,81);
+  assert.match(folderBranch(nodes.get('Foo'),''),/甲&amp;乙/);
+  assert.doesNotMatch(folderBranch(nodes.get('Foo'),'Foobar'),/tree-node ancestor/);
+  assert.ok([...nodes.values()].every(node=>/^#[0-9a-f]{6}$/.test(node.tone)));
+});
+test('Compact view retains icons, safe titles, highlighted domains and contextual actions',()=>{
+  const {state,row,card}=bookmarkHarness();
+  const compact=card(row,0);
+  assert.match(compact,/\[icon www\.example\.org\]/);
+  assert.match(compact,/A &lt;示例&gt;/);
+  assert.match(compact,/<mark class="domain">example.org<\/mark>/);
+  assert.doesNotMatch(compact,/data-act="star"|<article[^>]*title=/);
+  assert.match(compact,/data-act="more"/);
+  assert.doesNotMatch(compact,/class="meta"|card-bottom/);
+  state.multi=true;state.selected.add(row.key);
+  assert.match(card(row,0),/class="box">✓/);
+  state.multi=false;state.view='trash';
+  assert.match(card(row,0),/data-act="restore"/);
+  state.view='all';
+  for(const mode of ['grid','list']){
+    state.mode=mode;
+    const other=card(row,0);
+    assert.match(other,/class="meta"/);
+    assert.match(other,/class="card-bottom"/);
+    assert.match(other,/data-tag="设计"/);
+  }
+});
+test('Quick panels escape custom names and keep group actions distinct from bookmark actions',()=>{
+  const {state,groupPanel}=bookmarkHarness();
+  state.mode='list';state.view='groups';
+  const section={name:'<工作> "01"',index:2,expanded:true,count:31,size:30,start:0,end:1,page:0};
+  const html=groupPanel(section);
+  assert.match(html,/&lt;工作&gt; &quot;01&quot;/);
+  assert.match(html,/aria-expanded="true"/);
+  assert.match(html,/data-group-act="next"/);
+  assert.match(html,/A &lt;示例&gt;/);
+  assert.doesNotMatch(html,/card-bottom|data-act="star"/);
+  const closed=groupPanel({...section,expanded:false,end:0});
+  assert.match(closed,/aria-expanded="false"/);
+  assert.doesNotMatch(closed,/<article/);
+});
+test('Search-only group expansion and page numbers reset when the search changes',()=>{
+  const {state,groupQuery,groupPages,searchOpen}=bookmarkHarness();
+  state.input.value='test';groupQuery();
+  groupPages.set('常用',2);searchOpen.set('常用',false);
+  assert.equal(groupQuery().groupPages['常用'],2);
+  assert.equal(groupQuery().searchOpen['常用'],false);
+  state.input.value='';
+  assert.equal(Object.keys(groupQuery().searchOpen).length,0);
+  assert.equal(Object.keys(groupQuery().groupPages).length,0);
+});
+function iconHarness() {
+  const calls = [], messages = [];
+  const rows = ['one.org','one.org','two.org',null].map((iconHost,key)=>({key,iconHost}));
+  const context = {
+    rows,lib:{root:'test'},view:'all',queryId:0,
+    content:{addEventListener(){},querySelectorAll(){return []}},
+    $:()=>({setAttribute(){},querySelector(){return {}}}),
+    toast:text=>messages.push(text),
+    request:async (op,p)=>{
+      calls.push([op,p.host]);
+      if(p.host==='two.org')throw Error('offline');
+      return 'updated';
+    }
+  };
+  const block = app.slice(app.indexOf('let cachedIcons='),app.indexOf('function shortDate('));
+  const api = vm.runInNewContext(block+
+    "iconPng=async raw=>raw;autoIcons=true;cachedIcons={'one.org':null,'two.org':'old'};"+
+    '({refreshIcons,updateIcon,cachedIcons})', context);
+  return {calls,messages,context,...api};
+}
+test('One icon request per host, preserve previous icons after errors, skip trash',async()=>{
+  const {calls,context,refreshIcons,cachedIcons,messages}=iconHarness();
+  await refreshIcons();
+  assert.deepEqual(calls,[['fetchIcon','one.org'],['fetchIcon','two.org'],['saveIcon','one.org']]);
+  assert.equal(cachedIcons['one.org'],'updated');
+  assert.equal(cachedIcons['two.org'],'old');
+  assert.match(messages[0],/1 个未能更新/);
+  context.view='trash';
+  await refreshIcons();
+  assert.equal(calls.length,3);
+});
+test('Automatic icon updates skip cached sites and share in-flight requests',async()=>{
+  const {calls,context,refreshIcons,updateIcon}=iconHarness();
+  await Promise.all([refreshIcons(true),updateIcon(context.rows[1])]);
+  await refreshIcons(true);
+  assert.deepEqual(calls,[['fetchIcon','one.org'],['saveIcon','one.org']]);
+});
+test('A late result cannot replace icons displayed in another library',async()=>{
+  const {context,updateIcon,cachedIcons}=iconHarness();
+  const job=updateIcon(context.rows[0]);
+  context.lib.root='another';
+  await job;
+  assert.equal(cachedIcons['one.org'],null);
+});
+test('List and card highlight only the domain part of an address',()=>{
+  const escape = app.slice(app.indexOf('const h ='),app.indexOf('const icons='));
+  const formatter = app.slice(app.indexOf('function highlightDomain'),app.indexOf('function card('));
+  const render = vm.runInNewContext(escape+formatter+'\nhighlightDomain');
+  const mark = '<mark class="domain">bilibili.com</mark>';
+  assert.equal(render('https://www.bilibili.com/', 'bilibili.com'), 'https://www.'+mark+'/');
+  assert.equal(render('bilibili.com','bilibili.com'),mark);
+  assert.equal(render('space.bilibili.com','bilibili.com'),'space.'+mark);
+  assert.equal(render('https://space.bilibili.com:8443/bilibili.com?x=<a>&n=1','bilibili.com'),
+    'https://space.'+mark+':8443/bilibili.com?x=&lt;a&gt;&amp;n=1');
+  assert.equal(render('http://[::1]:8080/', '[::1]'),'http://<mark class="domain">[::1]</mark>:8080/');
+  assert.equal(render('https://notbilibili.com/','bilibili.com'),'https://notbilibili.com/');
+  assert.equal(render('本地网页',null),'本地网页');
+});
+async function extension(url) {
+  const controls = { '#send': {hidden:true,focus(){}}, '#title':{}, '#url':{}, '#help':{} };
+  await vm.runInNewContext(popup, {
+    URL,encodeURIComponent,
+    document:{querySelector: s=>controls[s]},
+    chrome:{tabs:{query:async options=>{
+      assert.ok(options.active && options.currentWindow);
+      return [{url,title}];
+    }}}
+  });
+  return controls;
+}
+function valid(target){
+  const link=new URL(target);
+  assert.equal(link.protocol,'lanyfolio:');
+  assert.equal(link.host,'add');
+  assert.equal(link.searchParams.get('url'),url);
+  assert.equal(link.searchParams.get('title'),title);
+}
+test('Extension passes full active page URL and title',async()=>{
+  const controls=await extension(url);
+  assert.equal(controls['#send'].hidden,false);
+  valid(controls['#send'].href);
+});
+test('Extension declines browser, non-HTTP and credential-bearing URLs',async()=>{
+  for(const s of ['chrome://extensions/','file:///D:/a','https://name@example.com/','javascript:alert(1)']){
+    assert.equal((await extension(s))['#send'].hidden,true);
+  }
+});
+test('Bookmarklet preserves escaping and fragments',()=>{
+  const code=JSON.parse(app.match(/const bookmarklet=(".+");/)[1]);
+  const location={href:url,protocol:'https:'};
+  vm.runInNewContext(code.slice(11),{location,document:{title},encodeURIComponent});
+  valid(location.href);
+});
+test('Manifest names packaged assets, uses activeTab only',()=>{
+  const manifest=require('../extension/manifest.json');
+  assert.deepEqual(manifest.permissions,['activeTab']);
+  for(const name of [...Object.values(manifest.icons),manifest.action.default_popup]){
+    assert.ok(fs.existsSync(path.join(__dirname,'../extension',name)));
+  }
+});

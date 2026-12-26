@@ -1,0 +1,221 @@
+//! Quick groups reference existing shortcuts, including after a move or rename.
+use crate::{
+    files::{atomic, checked, link, now, parent, Result, DATA, TRASH},
+    library::{text, Library},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{
+    collections::{HashMap, HashSet},
+    fs, io,
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Group {
+    name: String,
+    expanded: bool,
+    members: Vec<u64>,
+}
+
+#[derive(Default)]
+pub struct Groups {
+    list: Vec<Group>,
+    pub error: Option<String>,
+}
+
+fn group_path(root: &Path) -> Result<PathBuf> {
+    let path = checked(root, DATA, false)?.join("groups.json");
+    match fs::symlink_metadata(&path) {
+        Ok(meta) if link(&meta) || !meta.is_file() => Err("分组配置不是普通文件".into()),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(path),
+    }
+}
+
+fn group_name(s: &str) -> Result<String> {
+    let name = s.trim();
+    if name.is_empty() || name.chars().count() > 48 || name.chars().any(char::is_control) {
+        return Err("请输入 1 至 48 个字符的分组名称".into());
+    }
+    Ok(name.to_owned())
+}
+
+impl Groups {
+    fn read(root: &Path) -> Result<Vec<Group>> {
+        let path = group_path(root)?;
+        if !path.try_exists()? {
+            return Ok(Vec::new());
+        }
+        let list: Vec<Group> = serde_json::from_slice(&fs::read(path)?)?;
+        let mut names = HashSet::new();
+        for group in &list {
+            if !names.insert(group_name(&group.name)?.to_lowercase()) {
+                return Err("存在同名分组".into());
+            }
+        }
+        Ok(list)
+    }
+
+    pub fn load(root: &Path) -> Self {
+        match Self::read(root) {
+            Ok(list) => Self { list, error: None },
+            Err(e) => Self {
+                list: Vec::new(),
+                error: Some(format!("常用分组读取失败，原文件已保留。{e}")),
+            },
+        }
+    }
+
+    pub fn names(&self) -> Vec<&str> {
+        self.list.iter().map(|g| g.name.as_str()).collect()
+    }
+
+    pub fn members(&self, name: &str) -> HashSet<u64> {
+        self.list.iter().find(|g| g.name == name)
+            .map(|g| g.members.iter().copied().collect()).unwrap_or_default()
+    }
+}
+
+impl Library {
+    // Resolve IDs rather than paths or URLs. Two shortcuts for the same URL
+    // may be in different groups, and restoring a shortcut restores its links.
+    pub fn group_page(&self, req: &Value) -> Value {
+        const SIZE: usize = 30;
+        let search = text(req, "q").to_lowercase();
+        let tokens: Vec<_> = search.split_whitespace().collect();
+        let marks: HashMap<_, _> = self.items.iter()
+            .filter(|(key, _)| !key.starts_with(TRASH))
+            .filter_map(|(key, m)| Some((m.quick_id?, (key, m))))
+            .collect();
+        let mut sections = Vec::new();
+        let mut items = Vec::new();
+        let mut total = 0;
+        for (index, group) in self.groups.list.iter().enumerate() {
+            let name = group.name.to_lowercase();
+            let members: Vec<_> = group.members.iter()
+                .filter_map(|id| marks.get(id))
+                .filter(|(_, m)| tokens.iter().all(|t| name.contains(t) || m.search.contains(t)))
+                .collect();
+            if members.is_empty() && !tokens.iter().all(|t| name.contains(t)) {
+                continue;
+            }
+            let expanded = if tokens.is_empty() {
+                group.expanded
+            } else {
+                req["searchOpen"][&group.name].as_bool().unwrap_or(true)
+            };
+            let page = (req["groupPages"][&group.name].as_u64().unwrap_or(0) as usize)
+                .min(members.len().saturating_sub(1) / SIZE);
+            let start = items.len();
+            if expanded {
+                for (key, mark) in members.iter().skip(page * SIZE).take(SIZE) {
+                    items.push(json!({"key":key, "folder":parent(key), "domain":mark.domain,
+                        "item":mark, "group":group.name}));
+                }
+            }
+            total += members.len();
+            sections.push(json!({"name":group.name, "index":index, "expanded":expanded,
+                "page":page, "size":SIZE, "count":members.len(), "start":start, "end":items.len()}));
+        }
+        json!({"groups":sections, "items":items, "total":total, "page":0, "size":SIZE})
+    }
+
+    fn add_members(&mut self, group: &mut Group, keys: &[String]) -> Result<usize> {
+        if keys.is_empty() {
+            return Ok(0);
+        }
+        for key in keys {
+            if key.starts_with(TRASH) {
+                return Err("请先恢复已删除的书签".into());
+            }
+            self.verify(key)?;
+        }
+        let mut next = self.items.values().filter_map(|m| m.quick_id)
+            .chain(self.groups.list.iter().flat_map(|g| g.members.iter().copied()))
+            .max().unwrap_or(0).max(now());
+        let mut seen: HashSet<_> = group.members.iter().copied().collect();
+        let mut changed = false;
+        let before = group.members.len();
+        for key in keys {
+            let mark = self.items.get_mut(key).unwrap();
+            let id = match mark.quick_id {
+                Some(id) => id,
+                None => {
+                    next = next.checked_add(1).ok_or("无法分配书签编号")?;
+                    mark.quick_id = Some(next);
+                    changed = true;
+                    next
+                }
+            };
+            if seen.insert(id) {
+                group.members.push(id);
+            }
+        }
+        // IDs must be durable before any group can reference them.
+        if changed {
+            self.commit()?;
+        }
+        group.expanded = true;
+        Ok(group.members.len() - before)
+    }
+
+    pub fn change_group(&mut self, req: &Value) -> Result<Value> {
+        if let Some(error) = &self.groups.error {
+            return Err(error.clone().into());
+        }
+        let mut groups = self.groups.list.clone();
+        let action = text(req, "action");
+        let name = text(req, "group");
+        let mut added = 0;
+        let pos = groups.iter().position(|g| g.name == name);
+        if matches!(action, "create" | "rename") {
+            let new = group_name(text(req, "name"))?;
+            if groups.iter().enumerate().any(|(i,g)| {
+                !(action == "rename" && Some(i) == pos) && g.name.to_lowercase() == new.to_lowercase()
+            }) {
+                return Err("已有同名常用分组".into());
+            }
+            if action == "create" {
+                groups.push(Group { name: new, expanded: true, members: Vec::new() });
+            } else {
+                groups[pos.ok_or("分组不存在")?].name = new;
+            }
+        }
+        match action {
+            "create" | "add" => {
+                let index = if action == "create" { groups.len()-1 } else { pos.ok_or("分组不存在")? };
+                let keys: Vec<String> = serde_json::from_value(req["keys"].clone())?;
+                added = self.add_members(&mut groups[index], &keys)?;
+            }
+            "rename" => {}
+            "remove" => { groups.remove(pos.ok_or("分组不存在")?); }
+            "move" => {
+                let from = pos.ok_or("分组不存在")?;
+                let to = (req["to"].as_u64().ok_or("请选择位置")? as usize).min(groups.len()-1);
+                let group = groups.remove(from);
+                groups.insert(to, group);
+            }
+            "expand" => {
+                let expanded = req["expanded"].as_bool().ok_or("请指定展开状态")?;
+                if name.is_empty() {
+                    for g in &mut groups { g.expanded = expanded; }
+                } else {
+                    groups[pos.ok_or("分组不存在")?].expanded = expanded;
+                }
+            }
+            "detach" | "first" => {
+                let members = &mut groups[pos.ok_or("分组不存在")?].members;
+                let id = self.items.get(text(req, "key")).and_then(|m| m.quick_id)
+                    .ok_or("书签不存在")?;
+                let index = members.iter().position(|v| *v == id).ok_or("书签未加入此分组")?;
+                members.remove(index);
+                if action == "first" { members.insert(0, id); }
+            }
+            _ => return Err("无效的分组操作".into()),
+        }
+        atomic(&group_path(&self.root)?, &serde_json::to_vec(&groups)?, true)?;
+        self.groups.list = groups;
+        Ok(json!({"added":added, "names":self.groups.names()}))
+    }
+}
