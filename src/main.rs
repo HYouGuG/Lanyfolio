@@ -51,6 +51,23 @@ fn appdir() -> Result<PathBuf> {
     }
     Ok(home)
 }
+fn embedded_html() -> String {
+    include_str!("../ui/index.html")
+        .replace("/*STYLE*/", include_str!("../ui/style.css"))
+        .replace("/*FOLDERS*/", include_str!("../ui/folders.js"))
+        .replace("/*GROUPS*/", include_str!("../ui/groups.js"))
+        .replace("/*DISPLAY*/", include_str!("../ui/display.js"))
+        .replace("/*APP*/", include_str!("../ui/app.js"))
+        .replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+}
+
+#[test]
+fn settings_show_compiled_version() {
+    let page = embedded_html();
+    assert!(!page.contains("__VERSION__"));
+    assert!(page.contains(concat!("v", env!("CARGO_PKG_VERSION"), " 测试版")));
+}
+
 fn launch() -> Result<()> {
     let home = appdir()?;
     let inbox = home.join("incoming");
@@ -183,13 +200,7 @@ fn launch() -> Result<()> {
             }
         }
     });
-    let html = include_str!("../ui/index.html")
-        .replace("__VERSION__",env!("CARGO_PKG_VERSION"))
-        .replace("/*STYLE*/", include_str!("../ui/style.css"))
-        .replace("/*FOLDERS*/", include_str!("../ui/folders.js"))
-        .replace("/*GROUPS*/", include_str!("../ui/groups.js"))
-        .replace("/*DISPLAY*/", include_str!("../ui/display.js"))
-        .replace("/*APP*/", include_str!("../ui/app.js"));
+    let html = embedded_html();
     let mut context = WebContext::new(Some(appdir()?.join("webview")));
     // NavigateToString can report a data URI instead of about:blank. Only
     // allow the initial, embedded page and deny subsequent navigation.

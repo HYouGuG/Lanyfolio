@@ -375,12 +375,12 @@ footer{height:36px}
 /* Integrated window controls */
 header{padding-right:134px}
 #caption{position:fixed;right:5px;top:13px;display:flex;z-index:12;gap:1px;align-items:center;border-left:1px solid var(--line);padding-left:6px}
-#caption button{padding:0;width:36px;height:35px;border-radius:7px;color:var(--ink);font:15px 'Segoe UI'}
+#caption button{padding:0;width:36px;height:36px;display:grid;place-items:center;border-radius:7px;color:var(--ink)}
 #caption button:hover{background:var(--pale)}
-#caption [data-win=close]{font-size:21px}
+#caption svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #caption [data-win=close]:hover{background:#cc3743;color:white}
-#caption span{width:11px;height:11px;border:1px solid;border-radius:2px}
-.maximized #caption span{box-shadow:2px -2px 0 -1px var(--paper),2px -2px;width:10px;height:10px}
+#caption .restore,.maximized #caption .maximize{display:none}
+.maximized #caption .restore{display:block}
 .grip{position:fixed;z-index:100;inset:0}
 .grip:is(.n,.s){height:5px}.grip:is(.w,.e){width:5px}
 .grip:is(.nw,.ne,.se,.sw){width:9px;height:9px}
