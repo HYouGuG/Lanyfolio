@@ -575,3 +575,52 @@ fn drag_folder_order_confirmation_and_nested_metadata(){
     l.commit().unwrap();
     assert_eq!(dir.lib().summary()["folderOrder"],json!(["X","C","X/sub","X/more","B"]));
 }
+
+#[test]
+fn group_url_recovery_across_rebuilt_folders() {
+    for case in ["fresh", "indexed", "two_copies", "two_sources", "different_query", "occupied", "trash"] {
+        let dir = Temp::new();
+        let mut lib = dir.lib();
+        lib.folder("create", "", "旧分类").unwrap();
+        let old = lib.save("", "旧分类", sample(), false).unwrap();
+        let mut keys = vec![old.clone()];
+        if case == "two_sources" {
+            keys.push(lib.save("", "旧分类", sample(), true).unwrap());
+        }
+        lib.change_group(&json!({"action":"create","name":"设计","keys":keys})).unwrap();
+        let id = lib.items[&old].quick_id.unwrap();
+        for key in keys { fs::remove_file(dir.0.join(key)).unwrap(); }
+        fs::remove_dir(dir.0.join("旧分类")).unwrap();
+        let mut lib = dir.lib();
+        lib.folder("create", "", "新目录").unwrap();
+        lib.folder("create", "新目录", "子目录").unwrap();
+        let mut mark=sample();
+        mark.title="重新整理".into();
+        mark.note="保留新备注".into();
+        if case=="different_query" {mark.url.push_str("&page=2");}
+        let key=lib.save("", "新目录/子目录", mark, true).unwrap();
+        if case=="two_copies" {lib.save("", "新目录", sample(),true).unwrap();}
+        if case=="occupied" {
+            lib.change_group(&json!({"action":"create","name":"其他","keys":[key]})).unwrap();
+        }
+        if case=="trash" {lib.bulk_one(&key,"trash",&json!({})).unwrap();}
+        if case=="fresh" {
+            // Change file size so the move fingerprint cannot match.
+            fs::write(dir.0.join(&key),format!("[InternetShortcut]\r\nURL={}\r\nIconIndex=1\r\n",sample().url)).unwrap();
+        } else {
+            lib.commit().unwrap();
+        }
+        for _ in 0..2 {
+            let lib=dir.lib();
+            let expected=matches!(case,"fresh"|"indexed");
+            let groups=crate::groups::for_extension(&dir.0).unwrap();
+            assert_eq!(groups[0]["links"].as_array().unwrap().len(),expected as usize,"{case}");
+            assert_eq!(lib.items.values().filter(|m|m.quick_id==Some(id)).count(),expected as usize,"{case}");
+            if expected {
+                assert_eq!(lib.items[&key].quick_id,Some(id));
+                assert_eq!(lib.query(&json!({"view":"groups"}))["total"],1);
+                if case=="indexed" { assert_eq!(lib.items[&key].note,"保留新备注"); }
+            }
+        }
+    }
+}

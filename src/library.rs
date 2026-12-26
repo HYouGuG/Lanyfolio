@@ -238,6 +238,37 @@ impl Library {
             fresh.retain(|key|!matched.contains(key));
             if fresh.is_empty() || absent.is_empty(){break}
         }
+        // Copies can change both the path and the file stamp. Include previously
+        // indexed destinations too: a prior scan may already have seen the copy.
+        // Only restore the group ID, never overwrite current metadata by URL.
+        if !refs.is_empty() && !absent.is_empty() {
+            let mut sources = HashMap::new();
+            for (i, (path, mark)) in absent.iter().enumerate() {
+                if !path.starts_with(TRASH) && mark.quick_id.is_some_and(|id| refs.contains(&id)) {
+                    sources.entry(mark.url.clone()).and_modify(|v| *v = None).or_insert(Some(i));
+                }
+            }
+            if !sources.is_empty() {
+                let mut targets = HashMap::new();
+                let mut assigned = std::collections::HashSet::new();
+                for (path, mark) in &self.items {
+                    if let Some(id) = mark.quick_id { assigned.insert(id); }
+                    if !path.starts_with(TRASH) && sources.contains_key(&mark.url) {
+                        targets.entry(mark.url.clone()).and_modify(|v| *v = None).or_insert(Some(path.clone()));
+                    }
+                }
+                for (url, target) in targets {
+                    let (Some(key), Some(Some(i))) = (target, sources.remove(&url)) else { continue };
+                    let old = &mut absent[i].1;
+                    let item = self.items.get_mut(&key).unwrap();
+                    if let Some(id) = old.quick_id {
+                        if item.quick_id.is_none() && assigned.insert(id) {
+                            item.quick_id = old.quick_id.take();
+                        }
+                    }
+                }
+            }
+        }
         for (path,mark) in absent {
             if let Some(id)=mark.quick_id {
                 if !path.starts_with(TRASH) && (refs.contains(&id)||self.groups.error.is_some()){
