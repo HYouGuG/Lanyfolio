@@ -21,7 +21,7 @@ async function readBrowsers(){
   browserApps=apps.map(({name,icon,edge,badge},id)=>({id,name,edge,badge,src:browserImage(icon)}));
 }
 function browserPage(width,total,page){
-  const space=width-68;
+  const space=width-10;
   const size=Math.max(1,Math.floor((space<(total*38)?space-48:space)/38));
   const pages=Math.ceil(total/size);
   const start=Math.max(0,Math.min(page,pages-1))*size;

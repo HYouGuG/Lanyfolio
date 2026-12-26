@@ -1,6 +1,6 @@
 [package]
 name = "lanyfolio"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 description = "览页 · 本地书签管理器"
 

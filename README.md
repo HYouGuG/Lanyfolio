@@ -54,4 +54,6 @@ tools/import_edge.py 是本次迁移所用的本地工具，使用 Python 3.12 �
 
 ## 版本管理
 
-从 v0.0.1 建立本地 Git 基线。发布时同步更新 Cargo.toml、Cargo.lock、extension/manifest.json 与使用说明，设置页版本从 Cargo 读取。运行 Rust 与 Node 测试、打包、检查文件后提交并添加同名 vX.Y.Z 标签。构建缓存、发布目录和归档不加入版本库。
+测试版从 v0.0.1 开始递增。v0.0.2 引入本机通信与多配置，v0.0.3 改进右键菜单、插件和分组自动恢复。正式发布须经用户确认后才可升级至 1.0。发布时同步更新 Cargo.toml、Cargo.lock、extension/manifest.json 与使用说明，设置页版本从 Cargo 读取。运行 Rust 与 Node 测试、打包、检查文件后提交并添加同名 vX.Y.Z 标签。构建缓存、发布目录和归档不加入版本库。
+
+暂时移出库的常用分组成员保留在 index.json 的 .leafmark/missing/ 保留键下。该键不对应物理文件，桌面与插件都排除这些记录。恢复时先按原路径与 URL 唯一匹配，再按 URL、修改时间及大小唯一匹配。不会推断旧版本已经丢失的 ID。

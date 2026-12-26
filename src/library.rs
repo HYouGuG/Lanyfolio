@@ -100,7 +100,11 @@ impl Mark {
     }
 }
 
+// Reserved index keys never correspond to visible shortcuts. Persist them in
+// the same atomic write as live marks, so an interrupted scan cannot split IDs.
+const MISSING: &str = ".leafmark/missing/";
 pub struct Library {
+    missing: HashMap<String, Mark>,
     pub root: PathBuf,
     pub items: HashMap<String, Mark>,
     pub dirs: BTreeSet<String>,
@@ -147,6 +151,7 @@ impl Library {
             warning.push_str(error);
         }
         let mut lib = Self {
+            missing: HashMap::new(),
             root,
             groups,
             items: HashMap::new(),
@@ -161,40 +166,70 @@ impl Library {
             checked(&lib.root, ".leafmark/trash", false)?;
             lib.scan(".leafmark/trash", &mut cache, &mut discovered)?;
         }
-        // A user may move shortcuts with Explorer. Reattach metadata only
-        // when the previous and new locations match unambiguously.
-        if !cache.is_empty() {
-            lib.reconcile_moves(cache, discovered);
-        }
+        lib.reconcile_moves(cache, discovered);
         lib.commit()?;
         Ok(lib)
     }
+
     fn reconcile_moves(&mut self, cache: HashMap<String, Mark>, discovered: Vec<String>) {
-        let stamp = |m: &Mark| (m.modified, m.bytes, m.url.clone());
-        let mut missing = HashMap::new();
-        for (key, old) in cache {
-            missing
-                .entry(stamp(&old))
-                .and_modify(|x| *x = None)
-                .or_insert(Some((key, old)));
-        }
-        let mut unique = HashMap::new();
-        for key in discovered {
-            let id = stamp(&self.items[&key]);
-            if missing.contains_key(&id) {
-                unique
-                    .entry(id)
-                    .and_modify(|x| *x = None)
-                    .or_insert(Some(key));
+        if cache.is_empty() {return}
+        let refs=self.groups.referenced_ids();
+        let mut absent=Vec::new();
+        for (key,mark) in cache {
+            if let Some(rest)=key.strip_prefix(MISSING){
+                let Some((_,path))=rest.split_once('/') else {continue};
+                if self.groups.error.is_some() || mark.quick_id.is_some_and(|id|refs.contains(&id)){
+                    absent.push((path.to_owned(),mark));
+                }
+            }else{
+                absent.push((key,mark));
             }
         }
-        for (id, location) in unique {
-            if let (Some(key), Some(Some((old_key, mut old)))) = (location, missing.remove(&id)) {
-                if old_key.rsplit('/').next() != key.rsplit('/').next() {
-                    old.title = self.items[&key].title.clone();
+        // Both passes require one source and one destination. Path + URL
+        // takes priority over the less specific Explorer move fingerprint.
+        let mut fresh=discovered;
+        for exact in [true,false] {
+            let signature=|path:&str,m:&Mark| if exact {
+                (path.to_lowercase(),m.url.clone(),0,0)
+            }else{
+                (String::new(),m.url.clone(),m.modified,m.bytes)
+            };
+            let mut sources=HashMap::new();
+            for (i,(path,m)) in absent.iter().enumerate(){
+                sources.entry(signature(path,m)).and_modify(|v|*v=None).or_insert(Some(i));
+            }
+            let mut targets=HashMap::new();
+            for key in &fresh {
+                let sig=signature(key,&self.items[key]);
+                if sources.contains_key(&sig){
+                    targets.entry(sig).and_modify(|v|*v=None).or_insert(Some(key.clone()));
                 }
-                old.index(&key);
-                self.items.insert(key, old);
+            }
+            let mut matched=std::collections::HashSet::new();
+            for (sig,target) in targets {
+                let (Some(key),Some(Some(i)))=(target,sources.remove(&sig)) else {continue};
+                let (old_path,old)=&mut absent[i];
+                if key.starts_with(TRASH)!=old_path.starts_with(TRASH){continue}
+                let item=self.items.get_mut(&key).unwrap();
+                let mut restored=std::mem::take(old);
+                if old_path.rsplit('/').next()!=key.rsplit('/').next(){
+                    restored.title=item.title.clone();
+                }
+                restored.modified=item.modified;
+                restored.bytes=item.bytes;
+                restored.index(&key);
+                *item=restored;
+                matched.insert(key);
+            }
+            absent.retain(|(_,m)|!m.url.is_empty());
+            fresh.retain(|key|!matched.contains(key));
+            if fresh.is_empty() || absent.is_empty(){break}
+        }
+        for (path,mark) in absent {
+            if let Some(id)=mark.quick_id {
+                if !path.starts_with(TRASH) && (refs.contains(&id)||self.groups.error.is_some()){
+                    self.missing.insert(format!("{MISSING}{id}/{path}"),mark);
+                }
             }
         }
     }
@@ -235,15 +270,26 @@ impl Library {
                 continue;
             }
             let cached = cache.remove(&key);
-            let new_file = cached.is_none();
+            let mut new_file = cached.is_none();
             let mut item = cached.unwrap_or_default();
             if item.modified != meta.last_write_time()
                 || item.bytes != meta.len()
                 || stored_url(&item.url).is_err()
             {
                 match read_shortcut(&entry.path()) {
-                    Ok(url) => item.url = url,
+                    Ok(url) => {
+                        if item.url!=url && !trash {
+                            // A different shortcut may temporarily occupy a missing
+                            // member's path. Reconsider it when its URL changes.
+                            new_file=true;
+                            if item.quick_id.is_some(){
+                                cache.insert(key.clone(),std::mem::take(&mut item));
+                            }
+                        }
+                        item.url=url;
+                    }
                     Err(_) => {
+                        if item.quick_id.is_some(){cache.insert(key,item);}
                         self.skipped += 1;
                         continue;
                     }
@@ -272,7 +318,13 @@ impl Library {
             }
         }
         let dest = checked(&self.root, DATA, false)?.join("index.json");
-        atomic(&dest, &serde_json::to_vec(&self.items)?, true)?;
+        let bytes=if self.missing.is_empty(){
+            serde_json::to_vec(&self.items)?
+        }else{
+            let index:HashMap<_,_>=self.items.iter().chain(&self.missing).collect();
+            serde_json::to_vec(&index)?
+        };
+        atomic(&dest,&bytes,true)?;
         Ok(())
     }
     fn duplicate(&self, m: &Mark) -> bool {

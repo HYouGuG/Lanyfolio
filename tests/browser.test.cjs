@@ -10,6 +10,8 @@ const folders = fs.readFileSync(path.join(__dirname, '../ui/folders.js'), 'utf8'
 const display = fs.readFileSync(path.join(__dirname, '../ui/display.js'), 'utf8');
 test('Browser picker pages show each installed browser once without dropping the last item',()=>{
   const page=vm.runInNewContext(display+'\nbrowserPage');
+  assert.equal(page(204,4,0).pages,1);
+  assert.equal(page(204,5,0).pages,1);
   for(const width of [175,190,225,320,800]){
     for(const total of [1,2,3,7,23]){
       const seen=[];
@@ -27,7 +29,7 @@ const title = '学习资料 & Test "a"';
 function bookmarkHarness(){
   const row={
     key:'资料/A.url',folder:'资料',domain:'example.org',iconHost:'www.example.org',
-    item:{title:'A <示例>',url:'https://www.example.org/path',tags:['设计'],star:true,visits:1}
+    item:{title:'A <示例>',url:'https://www.example.org/path',tags:['设计'],visits:1}
   };
   const state={
     URL,view:'all',mode:'compact',multi:false,selected:new Set(),sort:'new',
@@ -108,7 +110,7 @@ test('Compact view retains icons, safe titles, highlighted domains and contextua
   assert.match(compact,/A &lt;示例&gt;/);
   assert.match(compact,/<mark class="domain">example.org<\/mark>/);
   assert.doesNotMatch(compact,/data-act="star"|<article[^>]*title=/);
-  assert.match(compact,/data-act="more"/);
+  assert.doesNotMatch(compact,/data-act="more"|data-act="updateIcon"/);
   assert.doesNotMatch(compact,/class="meta"|card-bottom/);
   state.multi=true;state.selected.add(row.key);
   assert.match(card(row,0),/class="box">✓/);
@@ -255,14 +257,14 @@ test('Native host matches the packaged extension identity',()=>{
   assert.ok(fs.readFileSync(path.join(__dirname,'../src/native.rs'),'utf8').includes('chrome-extension://'+id+'/'));
 });
 test('Group links preserve titles as text and open only web URLs in new tabs',()=>{
-  const element=()=>({children:[],append(x){this.children.push(x)}});
+  const element=()=>({style:{setProperty(){}},children:[],append(...x){this.children.push(...x)}});
   const box=element();
   const render=vm.runInNewContext(popup.slice(0,popup.indexOf("if($('#refresh')"))+'\nrenderGroups',
-    {URL,document:{createElement:element}});
+    {URL,document:{createElement:element,querySelector:element}});
   render(box,[{name:'<b>Work</b>',links:[{title:'<test>',url},{url:'file:///C:/private'}]}]);
   const [head,link]=box.children[0].children;
-  assert.ok(head.textContent.startsWith('<b>Work</b>'));
+  assert.equal(head.children[1].textContent,'<b>Work</b>');
   assert.equal(box.children[0].children.length,2);
-  assert.equal(link.textContent,'<test>');
+  assert.equal(link.children[1].children[0].textContent,'<test>');
   assert.equal(link.target,'_blank');
 });

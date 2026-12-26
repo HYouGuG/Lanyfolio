@@ -128,26 +128,19 @@ h2{font-size:24px;letter-spacing:.2px;margin:0;font-weight:650;overflow:hidden;w
 .card.selected{border-color:#28a38c;background:#f5fffb}
 .card .line{gap:11px;min-width:0}
 .logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none;padding:0;color:#7b9693;background:var(--paper);border:1px solid var(--line);position:relative;overflow:hidden}
-.logo img{width:26px;height:26px;object-fit:contain}
 .logo .ic{width:21px;height:21px;stroke-width:1.6}
-.logo .glyph-refresh{display:none}
-button.logo:is(:hover,:focus-visible,[aria-busy=true]){background:#e1f5ef;color:var(--green);border-color:#c3eadf}
-button.logo:is(:hover,:focus-visible,[aria-busy=true])>:not(.glyph-refresh){display:none}
-button.logo:is(:hover,:focus-visible,[aria-busy=true]) .glyph-refresh{display:block;width:18px;height:18px}
-.logo[aria-busy=true] .glyph-refresh,#pageIcons[aria-busy=true] .ic{animation:icon-progress 1s linear infinite}
+#pageIcons[aria-busy=true] .ic{animation:icon-progress 1s linear infinite}
 @keyframes icon-progress{to{transform:rotate(360deg)}}
 #pageIcons{height:41px;color:var(--green);flex:none}
 #pageIcons[aria-busy=true]{opacity:1;background:#eef8f5}
 header .search{min-width:0}
 @media(max-width:1020px){#pageIcons span{display:none}#pageIcons{width:40px}}
-@media(prefers-reduced-motion:reduce){.logo[aria-busy=true] .glyph-refresh,#pageIcons[aria-busy=true] .ic{animation:none}}
+@media(prefers-reduced-motion:reduce){#pageIcons[aria-busy=true] .ic{animation:none}}
 .card .info{min-width:0;flex:1}
 .card .name{font-size:15px;font-weight:600;line-height:1.75;color:#1c322f}
 .site{font-size:12px;color:#81908e}
 .domain{color:#006452;background:#d6f4e9;font-weight:650;border-radius:3px;padding:0 2px}
 .note .domain{background:transparent;padding:0}
-.card .dots{padding:5px;color:#98a7a3}
-.card .dots{margin-right:-5px}
 .card .meta{display:flex;align-items:center;gap:6px;min-height:24px;overflow:hidden}
 .pill{padding:3px 8px;font-size:12px;line-height:1.5;background:var(--soft);border-radius:6px;max-width:52%;min-width:0}
 .pill>span{overflow:hidden;text-overflow:ellipsis}
@@ -161,20 +154,15 @@ header .search{min-width:0}
 .rows .card{display:grid;grid-template-columns:minmax(190px,1.5fr) minmax(70px,.78fr) minmax(150px,1fr);padding:15px 11px;border:0;border-radius:0;border-bottom:1px solid var(--line);box-shadow:none}
 .rows .card:hover{background:var(--soft)}
 .rows .logo{width:35px;height:35px;border-radius:9px}
-.rows .logo img{width:23px;height:23px}
 .rows .card-bottom{padding:0;border:0;margin:0}
 .rows .card-bottom span{max-width:48%}
 .cards.compact{grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:12px}
 .compact .card{height:64px;justify-content:center;padding:0 6px 0 11px;border-radius:11px}
 .compact .line{gap:9px}
 .compact .logo{width:32px;height:32px;border-radius:8px}
-.compact .logo img{width:22px;height:22px}
 .compact .logo .ic{width:18px;height:18px}
 .compact .name{font-size:14px;line-height:21px}
 .compact .site{margin-top:2px;line-height:18px}
-.compact .quick{display:flex;flex-direction:column;margin-left:-6px;flex:none}
-.compact .quick button{margin:0;width:25px;height:25px;padding:4px;border-radius:6px}
-.compact .quick .ic{width:16px;height:16px}
 .compact .box{margin:0 4px 0 -2px}
 @media(max-width:960px){.cards.compact{grid-template-columns:repeat(auto-fill,minmax(min(178px,100%),1fr));gap:10px}}
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;min-height:100%;padding:24px 0 54px}
@@ -235,7 +223,7 @@ dialog p{font-size:14px;color:#526461;margin:0 0 12px;line-height:1.8;word-break
 
 .card-bottom span{max-width:65%}
 
-/* Quick groups use the same bookmark tiles and favicon controls. */
+/* Quick groups use the same bookmark tiles. */
 #groupTools,.group-head,.group-pages,.pick-tools{display:flex;align-items:center}
 #groupTools{gap:10px}
 #groupTools button{height:35px;font-size:13px;padding:0 12px}
@@ -258,7 +246,6 @@ dialog p{font-size:14px;color:#526461;margin:0 0 12px;line-height:1.8;word-break
 .group-list .card{height:56px;padding-left:8px;border:0;border-radius:8px;box-shadow:none}
 .group-list .card:hover,.group-list .card:focus-within{background:#f0f7f5}
 .group-list .card:focus-visible{outline-offset:-2px}
-.group-list .card .dots{margin:0;padding:5px}
 /* The bookmark always uses the colour of its own folder, including in
    mixed searches, grouped results, and ancestor folders. */
 .card.filed{--tint:6%;background:color-mix(in srgb,var(--folder-tone) var(--tint),var(--paper));border-color:color-mix(in srgb,var(--folder-tone) 23%,var(--paper))}
@@ -331,7 +318,6 @@ footer{height:36px}
 .compact .card{height:62px}
 .logo img,.rows .logo img,.compact .logo img{width:24px;height:24px;object-fit:contain}
 .compact .logo img{width:20px;height:20px}
-.compact .quick{justify-content:center}
 .card.filed{--tint:7%}
 .tree-children{--rail:color-mix(in srgb,var(--branch-tone) 60%,var(--paper))}
 #folders .tree-row>.ic{fill:color-mix(in srgb,var(--folder-tone) 26%,var(--paper))}
@@ -351,11 +337,7 @@ footer{height:36px}
 .launch img{width:24px;height:24px}
 .launch button[data-flip]{width:20px;height:29px}
 .launch button:not(:disabled):hover,.launch button:focus-visible{transform:translateY(-2px);border-color:var(--green);box-shadow:0 3px 9px #13645033}
-.card:has(.launch) .dots,.card:has(.launch) .logo:hover,.card:has(.launch) .pill:hover{position:relative;z-index:2}
-.card:has(.launch) .dots{background:var(--paper);color:var(--ink)}
-.card:has(.launch) .logo:hover{background:var(--pale)}
-.card:has(.launch) .pill:hover{z-index:auto}
-.card:has(>.launch) :is(.info,.logo:not(:hover),.meta:not(:has(.pill:hover)),.card-bottom>:not(.dots)){filter:blur(3px);opacity:.46}
+.card:has(>.launch) :is(.info,.logo,.meta:not(:has(.pill:hover)),.card-bottom){filter:blur(3px);opacity:.46}
 
 /* Night palette */
 :root.dark{color-scheme:dark;--paper:#192325;--ink:#e9f2ef;--line:#344448;--muted:#a2b7b4;--green:#58d3b6;--soft:#233336;--pale:#163e39;--shadow:0 12px 32px #0006;color:var(--ink)}
@@ -363,11 +345,11 @@ footer{height:36px}
 .dark aside{background:#162123}
 .dark .brand,.dark .card .name,.dark h1,.dark dialog,.dark .group-toggle,.dark .block h4{color:var(--ink)}
 .dark aside button,.dark .tree-row,.dark .section-head,.dark button.outline,.dark .folder-path button.crumb,.dark .pick-row,.dark .block p,.dark dialog p,.dark .start p,.dark .block li{color:#c4d5d3}
-.dark aside button .ic,.dark .card .dots,.dark .site,.dark .note,.dark small,.dark .hint,.dark .brand span,.dark aside .num,.dark footer,.dark .card-bottom,.dark #foldGroups,.dark .group-count,.dark .pick-tools,.dark .switch button{color:#a4bbb7}
+.dark aside button .ic,.dark .site,.dark .note,.dark small,.dark .hint,.dark .brand span,.dark aside .num,.dark footer,.dark .card-bottom,.dark #foldGroups,.dark .group-count,.dark .pick-tools,.dark .switch button{color:#a4bbb7}
 .dark button:hover,.dark .pick-row:hover,.dark .group-head:hover,.dark .group-list .card:hover{background:#304245;color:var(--ink)}
 .dark button.primary{background:#107f6b;color:white}
 .dark button.primary:hover{background:#119680}
-.dark aside button.current,.dark button.active,.dark .pick-row:has(:checked),.dark #batch,.dark button.logo:hover,.dark .folder-path button.crumb:hover{background:var(--pale);color:var(--green)}
+.dark aside button.current,.dark button.active,.dark .pick-row:has(:checked),.dark #batch,.dark .folder-path button.crumb:hover{background:var(--pale);color:var(--green)}
 .dark .search,.dark .switch,.dark kbd,.dark #total,.dark .group-head:has([aria-expanded=true]),.dark #pageIcons[aria-busy=true]{background:#233034;border-color:var(--line);color:#b5ccc8}
 .dark .switch button.active{background:#36504f;color:#78ecd2}
 .dark .search input,.dark input,.dark select,.dark textarea{color:var(--ink)}

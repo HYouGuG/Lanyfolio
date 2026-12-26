@@ -493,3 +493,48 @@ fn scale() {
     assert_eq!(data["items"].as_array().unwrap().len(), 40);
     eprintln!("search + pagination {:?}", start.elapsed());
 }
+
+#[test]
+fn grouped_shortcuts_survive_missing_scans_and_reject_ambiguous_returns(){
+    for case in ["original","moved","duplicate","wrong_url"]{
+        let dir=Temp::new();
+        let outside=Temp::new();
+        let mut lib=dir.lib();
+        let key=lib.save("","",sample(),false).unwrap();
+        lib.commit().unwrap();
+        lib.change_group(&json!({"action":"create","name":"A","keys":[key]})).unwrap();
+        let id=lib.items[&key].quick_id.unwrap();
+        let staged=outside.0.join("staged.url");
+        fs::rename(dir.0.join(&key),&staged).unwrap();
+        for _ in 0..3 {
+            assert!(dir.lib().items.is_empty());
+            assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"],json!([]));
+        }
+        let target=if case=="moved" || case=="duplicate" {
+            fs::create_dir(dir.0.join("资料")).unwrap();
+            "资料/new.url"
+        }else{&key};
+        if case=="duplicate"{
+            fs::copy(&staged,dir.0.join("duplicate.url")).unwrap();
+        }
+        if case=="wrong_url"{
+            crate::files::write_shortcut(&dir.0.join(target),"https://other.example/",false).unwrap();
+        }else{
+            fs::rename(&staged,dir.0.join(target)).unwrap();
+        }
+        let after=dir.lib();
+        if case=="wrong_url" || case=="duplicate" {
+            assert!(after.items.values().all(|m|m.quick_id.is_none()));
+            assert_eq!(after.query(&json!({"view":"groups"}))["total"],0);
+            if case=="wrong_url"{
+                fs::rename(dir.0.join(target),outside.0.join("other.url")).unwrap();
+                fs::rename(&staged,dir.0.join(target)).unwrap();
+                assert_eq!(dir.lib().items[target].quick_id,Some(id));
+            }
+            continue;
+        }
+        assert_eq!(after.items[target].quick_id,Some(id));
+        assert_eq!(dir.lib().items[target].note,sample().note);
+        assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"][0]["url"],sample().url);
+    }
+}

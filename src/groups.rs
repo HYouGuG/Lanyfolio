@@ -67,6 +67,10 @@ impl Groups {
         }
     }
 
+    pub fn referenced_ids(&self) -> HashSet<u64> {
+        self.list.iter().flat_map(|g|g.members.iter().copied()).collect()
+    }
+
     pub fn names(&self) -> Vec<&str> {
         self.list.iter().map(|g| g.name.as_str()).collect()
     }
@@ -227,7 +231,7 @@ pub fn for_extension(root:&Path)->Result<Value>{
     let index=checked(root,DATA,false)?.join("index.json");
     if link(&fs::symlink_metadata(&index)?){return Err("索引无效".into())}
     let items:HashMap<String,crate::library::Mark>=serde_json::from_slice(&fs::read(index)?)?;
-    let by_id:HashMap<_,_>=items.iter().filter(|(k,_)|!k.starts_with(TRASH))
+    let by_id:HashMap<_,_>=items.iter().filter(|(k,_)|!k.starts_with(".leafmark/"))
         .filter_map(|(_,m)|Some((m.quick_id?,m))).collect();
     Ok(Value::Array(groups.iter().map(|g|{
         let links:Vec<_>=g.members.iter().filter_map(|id|{

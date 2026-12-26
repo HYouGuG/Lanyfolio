@@ -160,9 +160,7 @@ function iconImage(host){
   return src?`<img draggable="false" alt="" src="${h(src)}">`:ico('globe');
 }
 function iconTile(host){
-  if(!host||view==='trash'||multi)return `<div class="logo">${iconImage(host)}</div>`;
-  const busy=iconJobs.has(iconKey(lib.root,host));
-  return `<button class="logo" type="button" data-act="updateIcon" aria-label="更新网站图标 · ${h(host)}" aria-busy="${busy}">${iconImage(host)}${ico('refresh')}</button>`;
+  return `<div class="logo">${iconImage(host)}</div>`;
 }
 content.addEventListener('error',e=>{
   if(e.target.matches('.logo img'))e.target.outerHTML=ico('globe');
@@ -171,8 +169,7 @@ function syncIcons(host){
   for(const card of content.querySelectorAll('.card')){
     if(rows[card.dataset.index]?.iconHost!==host)continue;
     const logo=card.querySelector('.logo');
-    logo.setAttribute('aria-busy',String(iconJobs.has(iconKey(lib.root,host))));
-    logo.innerHTML=iconImage(host)+(logo.matches('button')?ico('refresh'):'');
+    logo.innerHTML=iconImage(host);
   }
 }
 // Decode as an image only. Never insert markup from a website into the document.
@@ -267,12 +264,11 @@ function card({key,folder:dir,domain,item:m,iconHost},i){
   const primary=multi?`<div class="box">${selected.has(key)?'✓':''}</div>`:
     trash?`<button data-act="restore" class="icon" title="恢复">${ico('restore')}</button>`:
     '';
-  const more=`<button class="dots" data-act="more" title="更多操作">${ico('dots')}</button>`;
   const style=folderStyle(dir);
   const header=`<article tabindex="0" role="button" class="card ${selected.has(key)?'selected':''}${style?' filed':''}"${style} data-index="${i}" draggable="${!trash}">
     <div class="line">${iconTile(iconHost)}
     <div class="info"><div class="name clip">${h(m.title)}</div><div class="site clip">${highlightDomain(!grouped&&mode==='list'?m.url:site,domain)}</div></div>
-    ${grouped?more:compact&&!multi?`<div class="quick">${primary}${more}</div>`:primary}</div>`;
+    ${primary}</div>`;
   if(compact)return header+'</article>';
   const category=dir.split('/').at(-1);
   const profile=/^Edge · 用户配置 (\d+)\//.exec(dir)?.[1];
@@ -283,7 +279,7 @@ function card({key,folder:dir,domain,item:m,iconHost},i){
     <div class="meta">${pills}${m.tags.length>3?`<span class="hint">+${m.tags.length-3}</span>`:''}${!pills?`<span class="note clip">${m.note?h(m.note):mode==='list'?(m.visits?'访问 '+m.visits+' 次':'尚未访问'):highlightDomain(m.url,domain)}</span>`:''}</div>
     <div class="card-bottom">${ico(dir?'folder':'inbox')}<span class="clip" >${h(folderLabel||'未分类')}</span>
     <time >${sort==='popular'?m.visits+' 次':shortDate(time)}</time>
-    ${more}</div></article>`;
+    </div></article>`;
 }
 function render(){
   for(const button of $$('.switch button')){
@@ -474,7 +470,7 @@ async function openRow(row,browser){
   await request('open',{key:row.key,browser});await reload()
 }
 function settings(){
-  modal('软件设置',`<section class="block"><h4>览页 Lanyfolio <small>v__VERSION__</small></h4>
+  modal('软件设置',`<section class="block"><h4>览页 Lanyfolio <small>v__VERSION__ 测试版</small></h4>
    <div class="line">${button('connect','浏览器助手','puzzle')}<span class="hint">${registered?'浏览器接入已开启':'浏览器接入未开启'}</span></div></section>
    <section class="block"><h4>${ico('folder')}书签文件夹</h4><p>${h(lib.root)}</p>
    <p>切换文件夹会打开另一个书签库。原来的文件保留在原处。${lib.skipped?'已跳过 '+lib.skipped+' 个无效快捷方式或链接。':''}</p>
@@ -483,7 +479,7 @@ function settings(){
    <div class="line">${button('import','导入 HTML','import')+button('export','导出 HTML','export')}</div></section>
    <section class="block"><h4>${ico('gear')}显示设置</h4><p>备份或恢复主题、侧栏宽度和视图布局。不会修改书签库或浏览器接入权限。</p>
    <div class="line">${button('importSettings','导入设置','import')+button('exportSettings','导出设置','export')}</div></section>
-   <section class="block"><h4>${ico('globe')}网站图标</h4><p>图标缓存在书签文件夹的 .leafmark/icons 下。点击书签左侧图标可单独更新，顶部按钮可更新当前页。</p>
+   <section class="block"><h4>${ico('globe')}网站图标</h4><p>图标缓存在书签文件夹的 .leafmark/icons 下。右键点击书签可单独更新，顶部按钮可更新当前页。</p>
    <p>自动补全${autoIcons?'已开启':'已关闭'}。开启后，浏览书签时会向当前页缺少图标的网站请求图标，必要时访问首页和网站指定的图标资源。不会发送书签路径、标题或备注。</p>
    ${button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全','globe')}</section>
    <section class="block"><h4>${ico('lock')}本地数据</h4><p>备份时请复制整个书签文件夹，包括 .leafmark 目录中的标签、备注、访问记录和回收站。在资源管理器中改动后按 F5 刷新。</p>
@@ -495,7 +491,7 @@ function connect(){
   <p>开启后，Chrome 和 Edge 扩展可读取常用分组中的网页标题和网址，并通过本机助手发送收藏请求。保存前需要你在览页确认。移动程序后请重新开启。</p>
   ${button('toggleProtocol',registered?'关闭浏览器接入':'开启浏览器接入',null,registered?'outline':'primary')} ${button('settings','返回设置')}</section>
   <section class="block"><h4>方法一　Chrome / Edge 扩展</h4>
-  <ol><li>打开扩展管理页，启用开发人员模式。升级到 0.0.2 时请移除旧扩展并重新加载。</li><li>点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。</li><li>在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。</li></ol>
+  <ol><li>打开扩展管理页，启用开发人员模式。首次从旧版升级到支持常用分组的版本时，请移除旧扩展并重新加载。</li><li>点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。</li><li>在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。</li></ol>
   ${button('extension','打开扩展文件夹','folder')}</section>
   <section class="block"><h4>方法二　书签栏按钮</h4><p>复制下方代码，在浏览器中新建名为「收藏到览页」的书签，把代码粘贴到网址栏并保存。浏览普通网页时点击此书签即可。</p>
   ${button('script','复制书签代码','copy')}</section>`);
@@ -572,7 +568,6 @@ async function action(e){
     }
     case 'refresh':return refresh();
     case 'pageIcons':return refreshIcons();
-    case 'updateIcon':return updateIcon(row);
     case 'autoIcons':
       autoIcons=await request('autoIcons',{enable:!autoIcons});
       settings();
@@ -596,7 +591,6 @@ async function action(e){
     case 'root':return request('reveal');
     case 'import':case 'export':return exchange(d.act);
     case 'restore':return batch('restore',[row.key]);
-    case 'more':return more(row,el);
     case 'filter':{
       const list=Object.entries(lib.tags).map(([t,n])=>[t+'  ·  '+n,'tag',()=>filter(t),t===tag?'active':'']);
       if(list.length)list.unshift(['所有标签','tag',()=>filter(''),tag?'':'active']);
@@ -620,7 +614,7 @@ document.addEventListener('contextmenu',e=>{
   if(dialog.open||busy)return;
   const card=e.target.closest('.card'),dir=e.target.closest('#folders button[data-folder]'),pt={left:e.clientX,bottom:e.clientY};
   const head=e.target.closest('.group-head');
-  if(card)more(rows[card.dataset.index],pt);else if(head)groupMenu(head.closest('[data-group]').dataset.group,pt);else if(dir)folderMenu(dir.dataset.folder,pt);else hide();
+  if(card){card.querySelector(".launch")?.remove();more(rows[card.dataset.index],pt);}else if(head)groupMenu(head.closest('[data-group]').dataset.group,pt);else if(dir)folderMenu(dir.dataset.folder,pt);else hide();
 });
 document.addEventListener('scroll',e=>{if(e.target!==menu)hide()},true);
 window.addEventListener('resize',()=>{
@@ -654,6 +648,7 @@ document.addEventListener('keydown',e=>{
   if(e.target===input&&e.key==='Enter'){clearTimeout(debounce);query().then(()=>$('.card')?.focus()).catch(fail);return}
   if(e.target.matches('input,textarea,button'))return;
   const a=e.target.closest('.card'),i=Number(a?.dataset.index);
+  if(a&&e.shiftKey&&e.key==='F10'){e.preventDefault();more(rows[i],a);return}
   if(view==='groups'&&e.key==='Delete'&&a){e.preventDefault();groupItem('detach',rows[i]).catch(fail);return}
   if(view!=='groups'&&e.ctrlKey&&e.key.toLowerCase()==='a'){e.preventDefault();multi=true;rows.forEach(r=>selected.add(r.key));render();return}
   if(e.key==='Delete'&&(a||selected.size)){batch(view==='trash'?'purge':'trash',selected.size?[...selected]:[rows[i].key]);return}

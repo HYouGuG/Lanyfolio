@@ -49,6 +49,27 @@ fn cached(dir:&Path,url:&Url)->Option<String>{
     let data=fs::read(file).ok()?;
     png_ok(&data).then(||format!("{PNG}{}",STANDARD.encode(data)))
 }
+// Only include icons for links already shared with the extension. Bound the
+// payload so it fits in the first native message alongside the JSON chunk.
+pub fn group_icons(root:&Path,groups:&Value)->Value{
+    let Ok(dir)=checked(root,&format!("{DATA}/icons"),false) else{return json!({})};
+    let mut icons=serde_json::Map::new();
+    let mut budget=360000usize;
+    for group in groups.as_array().into_iter().flatten(){
+        for link in group["links"].as_array().into_iter().flatten(){
+            let Some(url)=link["url"].as_str().and_then(origin) else {continue};
+            let name=host(&url);
+            if icons.contains_key(name){continue}
+            if let Some(data)=cached(&dir,&url){
+                let size=data.len()+name.len()+8;
+                if size>budget{return Value::Object(icons)}
+                budget-=size;
+                icons.insert(name.to_owned(),Value::String(data));
+            }
+        }
+    }
+    Value::Object(icons)
+}
 pub fn decorate(root:&Path,page:&mut Value){
     let dir=checked(root,&format!("{DATA}/icons"),false).ok();
     let mut map=serde_json::Map::new();
@@ -121,7 +142,7 @@ struct Client {
 }
 impl Client {
     fn new()->Result<Self>{
-        let session=Internet::new(unsafe{WinHttpOpen(windows_sys::w!("Lanyfolio/0.0.2 (Website Icons)"),
+        let session=Internet::new(unsafe{WinHttpOpen(windows_sys::w!("Lanyfolio (Website Icons)"),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,null(),null(),0)})?;
         check(unsafe{WinHttpSetTimeouts(session.0,2500,3500,3500,4000)})?;
         Ok(Self{session,started:Instant::now()})

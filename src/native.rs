@@ -34,7 +34,16 @@ fn respond(req:&Value)->Result<Value>{
             let start=req["offset"].as_u64().unwrap_or_default() as usize;
             let json=serde_json::to_string(&groups)?;
             let part:String=json.chars().skip(start).take(100000).collect();
-            Ok(json!({"done":start+part.chars().count()>=json.chars().count(),"part":part}))
+            let mut reply=json!({"done":start+part.chars().count()>=json.chars().count(),"part":part});
+            if start==0{
+                reply["icons"]=crate::icons::group_icons(&root,&groups);
+                if let Ok(bytes)=fs::read(appdir()?.join("appearance.json")){
+                    if let Ok(prefs)=serde_json::from_slice::<Value>(&bytes){
+                        reply["dark"]=json!(prefs["dark"].as_bool());
+                    }
+                }
+            }
+            Ok(reply)
         }
         Some("add")=>{
             let raw=req["link"].as_str().ok_or("缺少网址")?;
