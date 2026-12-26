@@ -14,7 +14,7 @@ function nameSeed(path){
   for(const c of path)n=(n*31+c.codePointAt(0))>>>0;
   return n;
 }
-function folderTree(folders){
+function folderTree(folders,order=[]){
   const nodes=new Map(),roots=[];
   for(const [dir,count] of Object.entries(folders)){
     const cut=dir.lastIndexOf('/');
@@ -23,7 +23,9 @@ function folderTree(folders){
   for(const node of nodes.values()){
     (nodes.get(node.parent)?.children||roots).push(node);
   }
+  const ranks=new Map(order.map((path,i)=>[path,i]));
   function paint(siblings,parent=-1,grandparent=-1){
+    if(ranks.size)siblings.sort((a,b)=>(ranks.get(a.dir)??Infinity)-(ranks.get(b.dir)??Infinity));
     const used=new Set();
     let previous=parent;
     for(const node of siblings){
@@ -59,7 +61,7 @@ function folderTree(folders){
   return {roots,nodes};
 }
 function setFolders(library){
-  tree=folderTree(library.folders);
+  tree=folderTree(library.folders,library.folderOrder);
   if(directOnly&&!tree.nodes.get(folder)?.children.length)directOnly=false;
   if(shownLibrary!==library.root){
     shownLibrary=library.root;
@@ -92,7 +94,7 @@ function folderBranch(node,current){
     </button></div>`:'';
   const trigger=branch?`<span class="tree-toggle" title="${open?'折叠':'展开'}">${ico(open?'down':'right')}</span>`:'<span class="tree-toggle blank"></span>';
   return `<div class="tree-node${ancestor?' ancestor':''}"${folderStyle(dir)}>
-    <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)}"
+    <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)} · 拖动排序或移入其他分类"
       ${branch?`aria-expanded="${open}"`:''} ${active?'aria-current="page"':''}>
       ${trigger}${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
       <span class="num">${count}</span><span class="more" title="管理分类">•••</span>
@@ -159,4 +161,131 @@ function showHeading(title){
     if(last>1)heading.innerHTML=[menu,...crumbs.slice(-2)].join(divider);
     if(last===1||clipped())heading.innerHTML=menu+divider+crumbs[last];
   }
+}
+
+function folderPlan(source,target,fraction){
+  const src=tree.nodes.get(source),dest=tree.nodes.get(target);
+  if(!src||(!dest&&target)||source===target||target.startsWith(source+'/'))return null;
+  const position=!target?'inside':fraction<.28?'before':fraction>.72?'after':'inside';
+  const parent=position==='inside'?target:dest.parent;
+  const moving=src.parent!==parent;
+  if(!moving&&position==='inside')return null;
+  if(!moving){
+    const siblings=tree.nodes.get(parent)?.children||tree.roots;
+    if(siblings.indexOf(src)===siblings.indexOf(dest)+(position==='before'?-1:1))return null;
+  }
+  return {source,target,position,parent,moving,path:(parent?parent+'/':'')+src.name};
+}
+
+function dropFolder(plan){
+  const {source,target,position,parent,moving,path}=plan;
+  const root=lib.root;
+  const apply=()=>wait(moving?'正在移动文件夹及其内容…':'正在保存分类顺序…',async()=>{
+    const dest=await request('placeFolder',{root,folder:source,target,position,confirmed:moving});
+    if(moving){
+      const remap=p=>p===source||p.startsWith(source+'/')?dest+p.slice(source.length):p;
+      folder=remap(folder);
+      for(const p of [...collapsed])if(remap(p)!==p){collapsed.delete(p);collapsed.add(remap(p))}
+      expandPath(parent);
+      selected.clear();multi=false;
+    }
+    await reload(true);
+    const row=$$('#folders [data-folder]').find(el=>el.dataset.folder===dest);
+    row?.scrollIntoView({block:'nearest',inline:'nearest'});
+    toast(moving?'已移动到 '+dest:'已保存分类顺序');
+  });
+  if(!moving)return apply();
+  if(tree.nodes.has(path))return toast('目标已有同名分类，未移动');
+  const count=tree.nodes.get(source).count;
+  modal('确认移动文件夹？',`<section class="block folder-confirm">
+    <small>当前位置</small><p>${h(source)}</p>
+    <small>移动后的位置</small><p>${h(path)}</p>
+    </section><p>将移动磁盘上的整个文件夹，包括 ${count} 条书签、子文件夹及其他文件。内容较多时可能需要一些时间。</p>`,
+    '确认移动',()=>{closeDialog();return apply()});
+  dialog.querySelector('.actions [data-act=close]').focus();
+}
+
+function setupFolderDrag(){
+  const box=$('#folders');
+  let drag=null,marker=null,frame=0,skipClick=false;
+  const hint=document.createElement('div');
+  hint.id='folder-drag-hint';hint.hidden=true;document.body.append(hint);
+  function clearMarker(){
+    if(marker)delete marker.dataset.place;
+    marker=null;
+  }
+  function locate(){
+    const {x,y,source}=drag;
+    let row=document.elementFromPoint(x,y)?.closest('#folders [data-folder],#folderNav [data-view=all]');
+    // Accept the narrow gap between adjacent cards, too.
+    if(!row&&document.elementFromPoint(x,y)===box){
+      for(const dy of [-5,5]){
+        row=document.elementFromPoint(x,y+dy)?.closest('#folders [data-folder]');
+        if(row)break;
+      }
+    }
+    let plan=null;
+    if(row){
+      const rect=row.getBoundingClientRect();
+      plan=folderPlan(source,row.dataset.folder||'',(y-rect.top)/rect.height);
+    }
+    if(row!==marker||!plan)clearMarker();
+    if(plan){
+      marker=row;marker.dataset.place=plan.position;
+    }
+    return plan;
+  }
+  function track(){
+    if(!drag?.active)return;
+    const {x,y}=drag,rect=box.getBoundingClientRect();
+    if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom){
+      const step=y<rect.top+26?-6:y>rect.bottom-26?6:0;
+      if(step)box.scrollTop+=step;
+    }
+    const plan=locate();
+    const label=!plan?'移到分类边缘排序或中间移入':plan.moving?'移动至 '+(plan.parent||'顶层')+' · 需确认':
+      (plan.position==='before'?'排在前面':'排在后面');
+    if(hint.textContent!==label)hint.textContent=label;
+    hint.style.left=Math.min(x+16,innerWidth-hint.offsetWidth-6)+'px';
+    hint.style.top=Math.min(y+14,innerHeight-hint.offsetHeight-6)+'px';
+    frame=requestAnimationFrame(track);
+  }
+  function finish(commit){
+    if(!drag)return;
+    const plan=commit&&drag.active&&!busy&&!dialog.open&&drag.tree===tree?locate():null;
+    const {row,id,active}=drag;drag=null;
+    cancelAnimationFrame(frame);clearMarker();hint.hidden=true;
+    row.classList.remove('drag-source');document.body.classList.remove('moving-folder');
+    if(row.hasPointerCapture(id))row.releasePointerCapture(id);
+    if(active){skipClick=true;setTimeout(()=>skipClick=false,0)}
+    if(plan)dropFolder(plan);
+  }
+  box.addEventListener('pointerdown',e=>{
+    const row=e.target.closest('[data-folder]');
+    if(!row||drag||e.button!==0||!e.isPrimary||busy||dialog.open||e.target.closest('.more,.tree-toggle:not(.blank)'))return;
+    drag={row,source:row.dataset.folder,id:e.pointerId,x:e.clientX,y:e.clientY,tree};
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    if(!(e.buttons&1)||drag.tree!==tree||!drag.row.isConnected)return finish(false);
+    if(!drag.active){
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+      hide();drag.active=true;drag.row.setPointerCapture(drag.id);
+      drag.row.classList.add('drag-source');document.body.classList.add('moving-folder');
+      hint.hidden=false;frame=requestAnimationFrame(track);
+    }
+    drag.x=e.clientX;drag.y=e.clientY;
+  });
+  window.addEventListener('pointerup',e=>{
+    if(drag?.id!==e.pointerId)return;
+    drag.x=e.clientX;drag.y=e.clientY;finish(true);
+  });
+  window.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)finish(false)});
+  window.addEventListener('blur',()=>finish(false));
+  window.addEventListener('keydown',e=>{
+    if(drag?.active&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false)}
+  },true);
+  window.addEventListener('click',e=>{
+    if(skipClick&&!dialog.contains(e.target)){e.preventDefault();e.stopPropagation()}
+  },true);
 }

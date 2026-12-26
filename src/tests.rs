@@ -538,3 +538,40 @@ fn grouped_shortcuts_survive_missing_scans_and_reject_ambiguous_returns(){
         assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"][0]["url"],sample().url);
     }
 }
+
+#[test]
+fn drag_folder_order_confirmation_and_nested_metadata(){
+    let dir=Temp::new();
+    let mut l=dir.lib();
+    for name in ["A","B","C"]{l.folder("create","",name).unwrap();}
+    l.folder("create","A","sub").unwrap();
+    l.folder("create","A","more").unwrap();
+    let key=l.save("","A/sub",sample(),false).unwrap();
+    l.change_group(&json!({"action":"create","name":"test","keys":[key]})).unwrap();
+    let id=l.items[&key].quick_id;
+    l.place_folder("C","A","before",false).unwrap();
+    l.place_folder("A/more","A/sub","after",false).unwrap();
+    let mut l=dir.lib();
+    let order=l.summary()["folderOrder"].clone();
+    assert_eq!(order,json!(["C","A","A/sub","A/more","B"]));
+    assert!(l.place_folder("A","B","inside",false).is_err());
+    assert!(l.place_folder("A","A/sub","inside",true).is_err());
+    assert!(l.place_folder("A","../bad","inside",true).is_err());
+    assert!(dir.0.join(&key).is_file());
+    l.folder("create","B","A").unwrap();
+    assert!(l.place_folder("A","B","inside",true).is_err());
+    l.folder("remove","B/A","").unwrap();
+    assert_eq!(l.place_folder("A","B","inside",true).unwrap(),"B/A");
+    l.commit().unwrap();
+    let mut l=dir.lib();
+    assert!(!dir.0.join(&key).exists());
+    assert_eq!(l.items[&format!("B/{key}")].quick_id,id);
+    assert_eq!(l.query(&json!({"view":"groups"}))["total"],1);
+    assert_eq!(l.summary()["folderOrder"],json!(["C","B/A/sub","B/A/more","B","B/A"]));
+    assert!(l.place_folder("B/A","C","before",false).is_err());
+    assert_eq!(l.place_folder("B/A","C","before",true).unwrap(),"A");
+    assert!(dir.0.join(&key).is_file());
+    l.folder("rename","A","X").unwrap();
+    l.commit().unwrap();
+    assert_eq!(dir.lib().summary()["folderOrder"],json!(["X","C","X/sub","X/more","B"]));
+}

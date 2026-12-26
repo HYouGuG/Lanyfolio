@@ -227,6 +227,12 @@ impl App {
         let key = text(req, "key");
         let folder = text(req, "folder");
         match op {
+            "placeFolder" => {
+                if lib.root!=Path::new(text(req,"root")){return Err("书签库已切换，请重新拖动".into())}
+                let dest=lib.place_folder(folder,text(req,"target"),text(req,"position"),req["confirmed"]==true)?;
+                if dest!=folder {lib.commit()?}
+                return Ok(json!(dest))
+            }
             "group" => return lib.change_group(req),
             "refresh" => {
                 *lib = Library::load(lib.root.clone())?;

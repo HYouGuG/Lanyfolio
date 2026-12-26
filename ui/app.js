@@ -676,6 +676,7 @@ document.addEventListener('drop',e=>{
   const el=e.target.closest('[data-folder]');
   if(el&&dragged.length){e.preventDefault();runBatch('move',dragged,{folder:el.dataset.folder})}
 });
+setupFolderDrag();
 wait('正在读取书签…',async()=>{
   try{await setupDisplay();useState(await request('init'));await query();await readBrowsers()}
   catch(e){$('#welcome').hidden=false;throw new Error('无法打开上次的书签库，请重新选择文件夹。'+e.message)}

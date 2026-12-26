@@ -108,6 +108,7 @@ pub struct Library {
     pub root: PathBuf,
     pub items: HashMap<String, Mark>,
     pub dirs: BTreeSet<String>,
+    folder_order: Vec<String>,
     pub groups: Groups,
     freq: HashMap<String, usize>,
     pub skipped: usize,
@@ -151,6 +152,7 @@ impl Library {
             warning.push_str(error);
         }
         let mut lib = Self {
+            folder_order: Vec::new(),
             missing: HashMap::new(),
             root,
             groups,
@@ -167,6 +169,17 @@ impl Library {
             lib.scan(".leafmark/trash", &mut cache, &mut discovered)?;
         }
         lib.reconcile_moves(cache, discovered);
+        let order_file=data.join("folder-order.json");
+        if order_file.try_exists()? {
+            let meta=fs::symlink_metadata(&order_file)?;
+            if link(&meta)||!meta.is_file(){return Err("分类顺序文件不是普通文件".into())}
+            if let Ok(order)=serde_json::from_slice::<Vec<String>>(&fs::read(order_file)?) {
+                let mut seen=BTreeSet::new();
+                lib.folder_order=order.into_iter().filter(|k|!k.is_empty()&&lib.dirs.contains(k)&&seen.insert(k.clone())).collect();
+            }else{
+                lib.warning.push_str("分类顺序文件无法读取，已使用默认顺序。");
+            }
+        }
         lib.commit()?;
         Ok(lib)
     }
@@ -354,7 +367,7 @@ impl Library {
             }
         }
         folders.remove("");
-        json!({"root":self.root,"counts":counts,"folders":folders,"tags":tags,"skipped":self.skipped,
+        json!({"root":self.root,"counts":counts,"folders":folders,"folderOrder":self.folder_order,"tags":tags,"skipped":self.skipped,
             "warning":self.warning,"groups":self.groups.names(),"groupError":self.groups.error})
     }
     pub fn query(&self, q: &Value) -> Value {
@@ -518,6 +531,82 @@ impl Library {
         self.items.insert(dest.clone(), item);
         Ok(dest)
     }
+    fn save_order(&self, order:&[String])->Result<()> {
+        let file=checked(&self.root,DATA,false)?.join("folder-order.json");
+        if let Ok(meta)=fs::symlink_metadata(&file){
+            if link(&meta)||!meta.is_file(){return Err("分类顺序文件不可用".into())}
+        }
+        atomic(&file,&serde_json::to_vec(order)?,true)?;
+        Ok(())
+    }
+
+    // Order is only meaningful among siblings. Never accept an arbitrary
+    // destination path or a replacement order from the webview.
+    pub fn place_folder(&mut self,dir:&str,target:&str,position:&str,confirmed:bool)->Result<String>{
+        if dir.is_empty() || !self.dirs.contains(dir) || !self.dirs.contains(target)
+            || dir==target || under(dir,target) {
+            return Err("不能移动到自身或子分类，请检查分类是否仍然存在".into());
+        }
+        let to=match position{
+            "inside"=>target,
+            "before"|"after" if !target.is_empty()=>parent(target),
+            _=>return Err("无效的放置位置".into())
+        };
+        let moving=parent(dir)!=to;
+        if moving && !confirmed {return Err("跨层移动文件夹需要确认".into())}
+        if !moving && position=="inside"{return Ok(dir.into())}
+        let new=join(to,dir.rsplit('/').next().unwrap());
+        let mut order=self.folder_order.clone();
+        let known:BTreeSet<_>=self.folder_order.iter().collect();
+        order.extend(self.dirs.iter().filter(|p|!p.is_empty()&&!known.contains(p)).cloned());
+        order.retain(|p|p!=dir);
+        let index=if position=="inside"{order.len()}else{
+            order.iter().position(|p|p==target).ok_or("目标分类不存在")?+usize::from(position=="after")
+        };
+        order.insert(index,dir.to_owned());
+        if moving{
+            self.relocate(dir,&new,order)?;
+        }else{
+            self.save_order(&order)?;
+            self.folder_order=order;
+        }
+        Ok(new)
+    }
+
+    fn relocate(&mut self,dir:&str,new:&str,mut order:Vec<String>)->Result<()> {
+        let path=checked(&self.root,dir,false)?;
+        let dest=checked(&self.root,parent(new),false)?.join(new.rsplit('/').next().unwrap());
+        if dest.try_exists()?{return Err("目标已有同名文件或分类，未移动".into())}
+        let map=|key:String|{
+            if key==dir||under(dir,&key){format!("{new}{}",&key[dir.len()..])}else{key}
+        };
+        if self.dirs.iter().any(|key|under(dir,key) && map(key.clone()).matches('/').count()>=64){
+            return Err("移动后分类层级过深".into())
+        }
+        for p in &mut order{*p=map(std::mem::take(p));}
+        move_file(&path,&dest,false)?;
+        if order!=self.folder_order {
+            if let Err(err)=self.save_order(&order){
+                move_file(&dest,&path,false).map_err(|_|"保存顺序失败，且无法撤销移动，请按 F5 重新扫描")?;
+                return Err(err)
+            }
+            self.folder_order=order;
+        }
+        self.dirs=std::mem::take(&mut self.dirs).into_iter().map(map).collect();
+        self.items=self.items.drain().map(|(k,mut m)|{
+            let key=map(k);
+            m.index(&key);
+            (key,m)
+        }).collect();
+        self.missing=self.missing.drain().map(|(key,m)|{
+            let key=match key.strip_prefix(MISSING).and_then(|k|k.split_once('/')){
+                Some((id,path))=>format!("{MISSING}{id}/{}",map(path.to_owned())),
+                None=>key
+            };
+            (key,m)
+        }).collect();
+        Ok(())
+    }
     pub fn folder(&mut self, op: &str, dir: &str, name: &str) -> Result<String> {
         if !self.dirs.contains(dir) {
             return Err("分类不存在".into());
@@ -532,6 +621,10 @@ impl Library {
             }
             fs::remove_dir(path)?;
             self.dirs.remove(dir);
+            if self.folder_order.iter().any(|d|d==dir){
+                self.folder_order.retain(|d|d!=dir);
+                self.save_order(&self.folder_order)?;
+            }
             return Ok(String::new());
         }
         let name = name.trim();
@@ -549,29 +642,7 @@ impl Library {
                 fs::create_dir(dest)?;
                 self.dirs.insert(new.clone());
             }
-            "rename" => {
-                move_file(&path, &dest, false)?;
-                let map = |k: String| {
-                    if k == dir || under(dir, &k) {
-                        format!("{new}{}", &k[dir.len()..])
-                    } else {
-                        k
-                    }
-                };
-                self.dirs = std::mem::take(&mut self.dirs)
-                    .into_iter()
-                    .map(map)
-                    .collect();
-                self.items = self
-                    .items
-                    .drain()
-                    .map(|(k, mut m)| {
-                        let k = map(k);
-                        m.index(&k);
-                        (k, m)
-                    })
-                    .collect();
-            }
+            "rename" => self.relocate(dir,&new,self.folder_order.clone())?,
             _ => return Err("未知分类操作".into()),
         }
         Ok(new)

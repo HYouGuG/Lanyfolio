@@ -37,7 +37,7 @@ function bookmarkHarness(){
   };
   const escape=app.slice(app.indexOf('const h ='),app.indexOf('const icons='));
   const cards=app.slice(app.indexOf('function shortDate('),app.indexOf('function render('));
-  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,searchOpen,groupPages,setFolders,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
+  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,searchOpen,groupPages,setFolders,folderPlan,dropFolder,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
 }
 test('The folder tree keeps nested branches and distinct sibling/ancestor colours, even when initially collapsed',()=>{
   const api=bookmarkHarness();
@@ -267,4 +267,36 @@ test('Group links preserve titles as text and open only web URLs in new tabs',()
   assert.equal(box.children[0].children.length,2);
   assert.equal(link.children[1].children[0].textContent,'<test>');
   assert.equal(link.target,'_blank');
+});
+
+test('Folder drops distinguish sibling insertion, nesting and return to root',()=>{
+  const api=bookmarkHarness();
+  api.setFolders({root:'demo',folders:{A:4,B:2,C:0,'A/sub':2,'A/next':1},
+    folderOrder:['C','A/next','A/sub','B','A']});
+  assert.equal(api.getTree().roots.map(n=>n.name).join(','),'C,B,A');
+  assert.equal(api.getTree().nodes.get('A').children[0].name,'next');
+  assert.equal(api.folderPlan('A','C',.1).moving,false);
+  assert.equal(api.folderPlan('C','A',.9).position,'after');
+  assert.equal(api.folderPlan('A','A/sub',.5),null);
+  assert.equal(api.folderPlan('A','A',.1),null);
+  assert.equal(api.folderPlan('A/sub','A',.5),null);
+  assert.equal(api.folderPlan('A/sub','',.5).path,'sub');
+  assert.equal(api.folderPlan('A/sub','C',.1).moving,true);
+  assert.equal(api.folderPlan('C','A/sub',.5).path,'A/sub/C');
+});
+test('A cross-parent drop sends no operation until explicit confirmation',async()=>{
+  const api=bookmarkHarness(),lib={root:'demo',folders:{A:4,B:2}};
+  api.setFolders(lib);
+  const calls=[];
+  let confirm;
+  Object.assign(api.state,{lib,folder:'A',dialog:{querySelector:()=>({focus(){}})},closeDialog(){},
+    modal:(title,body,label,save)=>{assert.match(body,/B\/A/);confirm=save},
+    request:async(op,data)=>{calls.push({op,data});return 'B/A'},wait:(_,fn)=>fn(),reload:async()=>{},$$:()=>[],toast(){}});
+  api.dropFolder(api.folderPlan('A','B',.5));
+  assert.equal(calls.length,0);
+  await confirm();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].op,'placeFolder');
+  assert.equal(calls[0].data.confirmed,true);
+  assert.equal(api.state.folder,'B/A');
 });
