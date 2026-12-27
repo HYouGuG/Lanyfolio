@@ -22,18 +22,39 @@ $hostTriple = (rustc -vV | Select-String -Pattern '^host: ').Line.Substring(6)
 if ($hostTriple -notin 'x86_64-pc-windows-gnu','x86_64-pc-windows-msvc') { throw 'Choose an x64 Windows Rust toolchain.' }
 $flags = @('--locked')
 if ($Offline) { $flags += '--offline' }
+# Avoid embedding a developer's profile and checkout paths in panic messages.
+$localToolchain = $env:CARGO_HOME -eq "$tools\cargo"
+$rustArgs = @()
+if ($env:CARGO_ENCODED_RUSTFLAGS) { $rustArgs = @($env:CARGO_ENCODED_RUSTFLAGS.Split([char]31)) }
+elseif ($env:RUSTFLAGS) { $rustArgs = @($env:RUSTFLAGS -split ' ' | Where-Object { $_ }) }
+$rustArgs += "--remap-path-prefix=$PSScriptRoot=/lanyfolio"
+if ($env:USERPROFILE -and !$localToolchain) {
+    $rustArgs += "--remap-path-prefix=$env:USERPROFILE=/build-user"
+}
+$env:CARGO_ENCODED_RUSTFLAGS = $rustArgs -join [char]31
 cargo build --release @flags
 if ($LASTEXITCODE -ne 0) { throw 'Rust build failed' }
 $meta = cargo metadata --format-version 1 --filter-platform $hostTriple @flags | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Unable to get Cargo metadata' }
+$version = ($meta.packages | Where-Object name -eq 'lanyfolio').version
+$manifest = Get-Content -LiteralPath 'extension/manifest.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($manifest.version -ne $version -or $manifest.version_name -ne $version) {throw 'Extension version mismatch'}
 $dist = Join-Path $PSScriptRoot $OutputDirectory
 $dir = Join-Path $dist '览页'
 $extension = Join-Path $dir 'extension'
 New-Item -ItemType Directory -Force -Path $extension | Out-Null
 Copy-Item -LiteralPath (Join-Path $meta.target_directory 'release\lanyfolio.exe') -Destination "$dir\览页.exe" -Force
-Copy-Item -LiteralPath "$PSScriptRoot\使用说明.txt" -Destination $dir -Force
-Get-ChildItem -LiteralPath "$PSScriptRoot\extension" -File | Copy-Item -Destination $extension -Force
+$docs = @('使用说明.txt','更新日志.txt','LICENSE')
+$files = @('览页.exe','THIRD_PARTY.txt') + $docs
+foreach ($doc in $docs) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $doc) -Destination $dir -Force
+}
+foreach ($asset in @('manifest.json','popup.js','popup.html','icon16.png','icon32.png','icon48.png','icon128.png')) {
+    Copy-Item -LiteralPath "$PSScriptRoot\extension\$asset" -Destination $extension -Force
+    $files += "extension/$asset"
+}
 if ($hostTriple.EndsWith('gnu')) {
+    $files += "WebView2Loader.dll"
     $wv = $meta.packages | Where-Object name -eq 'webview2-com-sys' | Select-Object -First 1
     $dll = Join-Path (Split-Path -Parent $wv.manifest_path) 'x64\WebView2Loader.dll'
     Copy-Item -LiteralPath $dll -Destination $dir -Force
@@ -58,5 +79,16 @@ foreach ($p in $meta.packages) {
     }
 }
 [System.IO.File]::WriteAllText("$dir\THIRD_PARTY.txt", $notices.ToString())
-Compress-Archive -LiteralPath $dir -DestinationPath "$dist\Lanyfolio-Windows-x64.zip" -Force
+# Never archive arbitrary files from an existing installation or profile.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$stream = [IO.File]::Create("$dist\Lanyfolio-Windows-x64.zip")
+try {
+    $zip = [IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$true,[Text.Encoding]::UTF8)
+    try {
+        foreach ($entry in $files) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $dir $entry),"览页/$entry")
+        }
+    } finally { $zip.Dispose() }
+} finally { $stream.Dispose() }
 Get-ChildItem -LiteralPath $dist

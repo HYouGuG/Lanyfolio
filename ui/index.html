@@ -22,6 +22,7 @@
       <p>选择一个文件夹，开始整理你的网页收藏。<br>每条书签都是能直接双击打开的 .url 快捷方式。</p>
       <button class="primary large" data-act="choose"><i data-icon="folder"></i>选择书签文件夹<i data-icon="arrow"></i></button>
       <div class="hint">支持已有的快捷方式文件夹，也可以从空文件夹开始。</div>
+      <button class="guide-link" data-act="guide">查看使用教程</button>
       <div id="initError"></div>
     </div>
     <small><i data-icon="lock"></i>本地存储，无需登录</small>
@@ -112,6 +113,8 @@
 <dialog id="dialog"></dialog>
 <div id="toast" role="status" hidden></div>
 <div id="busy" hidden><span></span><b>正在读取书签…</b></div>
+<div hidden id="manualText">__GUIDE__</div>
+<div hidden id="changesText">__CHANGES__</div>
 <script>/*FOLDERS*/</script>
 <script>/*GROUPS*/</script>
 <script>/*DISPLAY*/</script>

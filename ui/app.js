@@ -538,6 +538,34 @@ function more(row,anchor){
 async function openRow(row,browser){
   await request('open',{key:row.key,browser});await reload()
 }
+function guideSections(text){
+  return text.split(/^【/m).slice(1).map(part=>{
+    const i=part.indexOf('】');
+    return {title:part.slice(0,i),body:part.slice(i+1).trim()};
+  });
+}
+function showGuide(action){
+  const changes=action==='changes';
+  const parts=guideSections($(changes?'#changesText':'#manualText').textContent);
+  const entries=parts.map(({title,body},i)=>
+    '<details '+(i===0?'open':'')+'><summary>'+h(title)+'</summary><div>'+h(body)+'</div></details>').join('');
+  modal(changes?'更新日志':'使用教程与功能介绍','<div class="guide">'+
+    '<input type="search" placeholder="搜索章节内容…" aria-label="搜索章节内容">'+entries+
+    '<p hidden>未找到相关章节，请更换关键词。</p></div>'+
+    (lib?button('settings','返回设置'):''));
+  const field=$('.guide input');
+  field.oninput=()=>{
+    const q=field.value.trim().toLowerCase();
+    let count=0;
+    $$('.guide details').forEach((el,i)=>{
+      el.hidden=!!q&&!el.textContent.toLowerCase().includes(q);
+      el.open=!el.hidden&&(!!q||i===0);
+      if(!el.hidden)count++;
+    });
+    $('.guide p').hidden=count>0;
+    dialog.scrollTop=0;
+  };
+}
 function settings(){
   const section=(icon,title,desc,actions)=>`<section class="pref">
     <div class="pref-icon">${ico(icon)}</div><div class="pref-copy"><strong>${title}</strong><div>${desc}</div></div>
@@ -554,7 +582,7 @@ function settings(){
     ${section('globe','网站图标','新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。',
       button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全'))}
     <details><summary>本地备份与快捷键</summary>复制整个书签文件夹，包括 .leafmark 中的分组、标签、备注、图标和回收站。外部修改后按 F5 刷新。<br>Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</details>
-    <div class="pref-version"><b>览页 Lanyfolio</b><small>v__VERSION__ 测试版</small></div>
+    <div class="pref-version"><b>览页 Lanyfolio</b><small>v__VERSION__ · GPL-3.0-only</small><div>${button('guide','使用教程')}${button('changes','更新日志')}</div></div>
     </div>`);
 }
 const bookmarklet="javascript:(()=>{if(!/^https?:$/.test(location.protocol)){alert('请在普通网页上使用览页');return}location.href='lanyfolio://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title.slice(0,500))})()";
@@ -658,6 +686,7 @@ async function action(e){
     case 'clear': input.value='';searchUI();page=0;input.focus();return query();
     case 'reset':input.value='';searchUI();return filter('');
     case 'manageBrowsers':return manageBrowsers();
+    case 'guide':case 'changes':return showGuide(d.act);
     case 'settings':return settings();
     case 'importSettings':case 'exportSettings':{
       const prefs=await request(d.act,{dark:darkMode});

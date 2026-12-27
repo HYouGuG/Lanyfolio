@@ -3,3 +3,25 @@
 /dist
 *.log
 /archive
+
+# Local libraries, browser state, migration outputs and distribution artifacts
+*.url
+*.URL
+.leafmark/
+profile/
+portable.flag
+/分类书签/
+/paths.json
+/plan.json
+/organize.py
+*.zip
+*.exe
+*.dll
+*.pem
+*.key
+.env
+.env.*
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db

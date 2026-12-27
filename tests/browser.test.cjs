@@ -423,3 +423,24 @@ test('Group menu locates the clicked panel, including empty groups and tile opti
   api.groupMenu('常用',{left:100,bottom:80});
   assert.ok(labels.includes('恢复紧凑排列')&&labels.includes('向下移动'));
 });
+
+test('Public version, license and offline chapters agree across desktop and extension',()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  const version=read('Cargo.toml').match(/^version = "([^"]+)"/m)[1];
+  const manifest=JSON.parse(read('extension/manifest.json'));
+  assert.equal(manifest.version,version);
+  assert.equal(manifest.version_name,version);
+  assert.ok(read('LICENSE').includes('Version 3, 29 June 2007'));
+  assert.ok(read('使用说明.txt').includes('v'+version));
+  const parse=vm.runInNewContext(app.slice(app.indexOf('function guideSections'),app.indexOf('function showGuide'))+'\nguideSections');
+  const sections=parse(read('使用说明.txt'));
+  assert.equal(sections.length,13);
+  assert.ok(sections.every(s=>s.title&&s.body));
+  assert.ok(parse(read('更新日志.txt'))[0].title.startsWith('v'+version+'　'));
+  assert.ok(!app.includes('测试版'));
+});
+test('Single-element queries do not use array-only methods',()=>{
+  for(const file of [app,groups,folders,display,popup]){
+    assert.doesNotMatch(file,/(?<!\$)\$\([^)]*\)\.(find|some|every|map|filter|forEach)\(/);
+  }
+});

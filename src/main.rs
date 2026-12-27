@@ -59,13 +59,22 @@ fn embedded_html() -> String {
         .replace("/*DISPLAY*/", include_str!("../ui/display.js"))
         .replace("/*APP*/", include_str!("../ui/app.js"))
         .replace("__VERSION__", env!("CARGO_PKG_VERSION"))
+        .replace("__GUIDE__", &escape_document(include_str!("../使用说明.txt")))
+        .replace("__CHANGES__", &escape_document(include_str!("../更新日志.txt")))
+}
+
+fn escape_document(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 #[test]
 fn settings_show_compiled_version() {
     let page = embedded_html();
     assert!(!page.contains("__VERSION__"));
-    assert!(page.contains(concat!("v", env!("CARGO_PKG_VERSION"), " 测试版")));
+    assert!(!page.contains("__GUIDE__") && !page.contains("__CHANGES__"));
+    assert!(page.contains("【01　第一次使用"));
+    assert!(page.contains(concat!("【v",env!("CARGO_PKG_VERSION"),"　")));
+    assert!(page.contains(concat!("v", env!("CARGO_PKG_VERSION"), " · GPL-3.0-only")));
 }
 
 fn launch() -> Result<()> {

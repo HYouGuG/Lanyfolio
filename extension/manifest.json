@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "version": "0.0.14",
-  "version_name": "0.0.14 测试版",
+  "version": "0.1.0",
+  "version_name": "0.1.0",
   "name": "收藏到览页",
-  "description": "把当前网页的标题和网址交给本机的览页桌面程序，确认后保存为 .url 文件。",
+  "description": "在览页中确认收藏当前网页，或从浏览器直接打开常用分组中的书签与磁贴。",
   "permissions": [
     "activeTab",
     "nativeMessaging"
