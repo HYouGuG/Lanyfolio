@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>览页 Lanyfolio · 书签再多，也能分得清、找得快</title>
+<meta name="description" content="把各个浏览器的书签放进同一个本地文件夹。用分层分类、标签和常用分组整理网页，打开时再选浏览器或用户配置。">
+<style>*{box-sizing:border-box}
+:root{--bg:#f9faf7;--text:#112f34;--dim:#486162;--brand:#046b5c;--edge:#d8e4e0;--surface:#fff;--light:#def4ed;--hero:#e8f6f1;--hover:#104d4d;--shade:0 18px 42px -24px #082e3959}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.85 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:74px;scroll-behavior:smooth}a{color:inherit;text-decoration:none}img{display:block;width:100%;height:auto}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #d79036;outline-offset:3px}
+.wrap{width:92%;max-width:1320px;margin:auto}
+header{background:var(--surface);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--edge)}
+header .wrap,.logo,nav,.actions,.steps,.switches,.meta,.reading{display:flex;align-items:center}
+header .wrap{justify-content:space-between;height:68px;gap:26px}
+.logo{gap:9px;flex-shrink:0;font-weight:750;letter-spacing:.01em;font-size:20px;line-height:1}
+.logo img{width:33px;height:33px}.logo span{font-size:14px;color:var(--dim);font-weight:600}
+nav{gap:clamp(12px,2.2vw,36px);white-space:nowrap;overflow:auto;scrollbar-width:none;min-height:42px;padding:4px}
+nav a{color:var(--dim);line-height:30px;font-size:14px;font-weight:550;border-bottom:2px solid transparent}
+nav a:hover,nav a[aria-current]{color:var(--brand);border-color:currentColor}
+.hero{background:linear-gradient(116deg,var(--hero),var(--bg));overflow:hidden;border-bottom:1px solid var(--edge);position:relative}
+.hero:before{content:"";position:absolute;width:62vw;height:62vw;border:54px solid #39b6970c;box-shadow:0 0 0 56px #38a7be08,0 0 0 110px #39b69708;right:-3%;top:23%;border-radius:50%;pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:40fr 60fr;align-items:center;gap:3.2%;padding-block:clamp(40px,4vw,68px)}
+.meta,.reading{color:var(--brand);font-size:14px;font-weight:650;letter-spacing:.03em;gap:10px;margin:0}
+.meta:before{content:"";width:8px;height:8px;border-radius:100%;background:#0db090}
+h1,h2,h3{line-height:1.35;text-wrap:balance;letter-spacing:-.035em;margin:0}
+h1{font-size:min(3.75vw,54px);font-weight:800;margin:21px 0}
+h1 span{color:var(--brand);display:block}
+.lead{max-width:27em;font-size:clamp(16px,1.27vw,18px);color:var(--dim);margin:0}
+.actions{gap:24px;margin-top:32px;font-size:15px;font-weight:650}
+.cta{display:inline-block;border-radius:10px;background:var(--brand);color:var(--surface);padding:10px 20px;transition:background .18s}
+.cta:hover{background:var(--hover)}.actions a+a:hover{text-decoration:underline}
+.switches{gap:4px;justify-content:center;margin:0 auto 15px;flex-wrap:wrap}
+.switches button{font-size:14px;line-height:1.3;color:var(--dim);border-radius:8px;padding:8px clamp(7px,1.13vw,17px);font-weight:600}
+.switches button[aria-pressed=true]{background:var(--surface);color:var(--brand);box-shadow:0 2px 10px #06383019}
+.switches button:hover{color:var(--brand);background:var(--surface)}
+.zoom{display:block;position:relative;width:100%;overflow:hidden;cursor:zoom-in;box-shadow:var(--shade);border-radius:15px;border:1px solid var(--edge)}
+.zoom:after{content:"放大查看　↗";position:absolute;bottom:14px;right:14px;color:#fff;background:#092b30dc;border-radius:8px;line-height:2;padding:3px 12px;opacity:0;font-size:13px;transition:opacity .18s}
+.zoom:is(:hover,:focus-visible):after{opacity:1}
+#caption{margin:14px auto 0;text-align:center;color:var(--dim);font-size:14px}
+.overview{display:grid;grid-template-columns:repeat(3,1fr);padding:32px 0;border-bottom:1px solid var(--edge)}
+.overview a{padding-inline:10%;display:grid;gap:4px;line-height:1.65;font-size:15px;color:var(--dim)}
+.overview a+a{border-left:1px solid var(--edge)}
+.overview b{font-size:19px;color:var(--text)}.overview a:hover b{color:var(--brand)}
+.tips{padding:52px 0 72px}.tips h2{font-size:clamp(25px,2.1vw,33px)}.tips>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));column-gap:5%;align-items:start}.tips details{margin-top:21px;padding-top:18px}.tips p{margin:9px 0 0 24px;color:var(--dim)}.tips summary{font-size:16px}
+.story{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(315px,1fr);align-items:center;gap:5%;padding:clamp(48px,5.3vw,84px) 0;border-bottom:1px solid var(--edge)}
+.story:nth-child(even){grid-template-columns:minmax(315px,1fr) minmax(0,1.9fr)}
+.story:nth-child(even) .zoom{grid-column:2;grid-row:1}
+.reading span{background:var(--light);padding:2px 10px;border-radius:8px;font-variant-numeric:tabular-nums}
+.story h2{font-size:clamp(25px,2.1vw,33px);margin:18px auto}
+.story p:not(.reading){color:var(--dim);margin:12px 0 0}
+details{margin-top:19px;border-top:1px solid var(--edge);padding-top:14px;font-size:15px}
+summary{cursor:pointer;color:var(--brand);font-weight:650;list-style:none;display:flex;align-items:center;gap:10px}
+summary:before{content:"+";font:600 20px/1 "Segoe UI",sans-serif}details[open] summary:before{content:"−"}
+footer{background:#10383a;color:#f2fffb;padding:68px 0 35px}
+footer h2{font-size:clamp(27px,3vw,44px)}footer .meta{color:#89f2cd;margin-bottom:15px}
+.steps{align-items:stretch;gap:14px;margin:32px auto 40px;list-style:none;padding:0;counter-reset:steps}
+.steps li{background:#ffffff0b;color:#effefa;border:1px solid #ffffff1f;flex:1;padding:22px 24px;border-radius:14px;counter-increment:steps;overflow-wrap:anywhere}
+.steps li:before{content:"0"counter(steps);display:block;color:#88e7c9;font-size:21px;font-weight:700;margin-bottom:10px}
+footer .end{display:flex;gap:40px;justify-content:space-between;align-items:center;border-top:1px solid #ffffff26;padding-top:24px;font-size:14px;color:#bfd9d4}footer .end a{flex:none;color:white}
+dialog{margin:auto;border:none;border-radius:12px;max-width:96vw;max-height:94vh;width:fit-content;background:var(--surface);color:var(--text);padding:0}
+dialog::backdrop{background:#07191ddd}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;gap:16px;font-size:14px}
+.bar strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bar button{font-weight:600;white-space:nowrap;padding:4px 10px;border-radius:6px;background:var(--light);color:var(--brand)}
+.bar button:last-child{color:var(--dim);font-size:20px;line-height:1.4}
+.canvas{max-height:calc(94vh - 55px);overflow:auto}.canvas img{width:auto;max-width:96vw;max-height:calc(94vh - 55px);margin:auto}.canvas.full img{max-width:none;max-height:none}
+body:has(dialog[open]){overflow:hidden}
+@media(prefers-color-scheme:dark){
+:root{color-scheme:dark;--text:#e4f2f0;--bg:#101c1d;--surface:#1c2a2c;--brand:#75e6ca;--edge:#324549;--dim:#bfd0d0;--hero:#133433;--light:#194340;--hover:#a8fce5}}
+@media(max-width:980px){
+.hero .wrap{grid-template-columns:1fr;text-align:center;gap:25px;max-width:800px;padding-block:36px}
+h1{font-size:clamp(29px,5vw,44px);margin:13px 0}h1 span{display:inline}.lead{margin:auto;max-width:38em}
+.actions,.meta{justify-content:center}.actions{margin-top:20px}.logo span{display:none}
+.overview a{padding-inline:6%}.overview b{font-size:17px}.overview a{font-size:14px}
+.story,.story:nth-child(even){grid-template-columns:1fr;gap:28px;margin:auto;max-width:800px}
+.story .zoom,.story:nth-child(even) .zoom{grid-area:2/1}
+.story h2{margin:12px auto}.steps{flex-direction:column}.steps li{display:flex;gap:18px;align-items:baseline;padding:14px}.steps li:before{font-size:16px;margin:0}}
+@media(max-width:720px){
+header .wrap{height:72px;gap:10px}.logo{font-size:0;gap:0}.logo img{width:30px;height:30px}nav{display:grid;flex:1;grid-template-columns:1fr 1fr 1.3fr;gap:2px 3px;text-align:center}nav a{font-size:clamp(11px,3.3vw,14px);line-height:26px}html{scroll-padding-top:76px}
+.wrap{width:91%}.hero .wrap{padding-block:30px}#caption{text-wrap:balance}.meta{font-size:12px}h1{font-size:clamp(28px,8.2vw,38px)}h1 span{display:block}
+.lead{font-size:15px}.actions{font-size:14px}.cta{padding:8px 14px}
+.switches{gap:0;justify-content:space-between;margin-bottom:9px}.switches button{font-size:clamp(11px,3.1vw,14px);padding:7px 1.6vw}
+#caption{font-size:13px;margin-top:11px}.zoom{border-radius:10px}
+.overview{grid-template-columns:1fr;padding:10px 0}.overview a{padding:13px 0}.overview a+a{border:0;border-top:1px solid var(--edge)}
+.story{font-size:15px;padding:36px 0;gap:20px}.story h2{font-size:24px}.reading{font-size:13px}footer{padding:40px 0 24px}footer .end{flex-direction:column;gap:16px}.bar{gap:8px}.steps{font-size:15px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{
+@page{size:A4 landscape;margin:6mm}
+header,.hero,.overview,.tips,footer,dialog,.story .copy{display:none!important}
+.wrap{width:100%;max-width:none}.story,.story:nth-child(even){display:block;break-inside:avoid;break-before:page;padding:0;border:none;max-width:none}.zoom{box-shadow:none;border:none;border-radius:0}.zoom img{height:186mm;width:100%;object-fit:contain}#cover{display:block!important}
+}</style>
+</head>
+<body id="top">
+<header><div class="wrap">
+<a class="logo" href="#top" aria-label="览页首页"><img width="33" height="33" alt="" src="data:image/png;base64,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">览页 <span>Lanyfolio</span></a>
+<nav aria-label="图文目录"><a href="#start">导入导出</a><a href="#manage">分类整理</a><a href="#find">搜索查重</a><a href="#open">浏览器与插件</a><a href="#groups">常用分组</a><a href="#local">视图与备份</a></nav></div></header>
+<main>
+<section class="hero">
+<div class="wrap">
+<div>
+<p class="meta">Windows x64　/　v0.1.0　/　开源 · 本地存储</p>
+<h1>书签再多，<span>也能分得清、找得快。</span></h1>
+<p class="lead">上周存的那份设计规范，在哪个浏览器、哪个账号、哪层文件夹？把各处收藏放进同一个本地书签库。按类别归档，按项目取用，打开时再选浏览器。</p>
+<div class="actions"><a class="cta" href="#manage">看看怎么整理　↓</a><a href="#open">浏览器与插件　↘</a></div>
+</div>
+<div>
+<div class="switches" role="group" aria-label="切换示例界面"><button type="button" aria-pressed="true" data-file="preview/day.png" data-desc="在同一页看各个分类，卡片底色和左侧文件夹对应。">全部书签</button><button type="button" aria-pressed="false" data-file="preview/folder.png" data-desc="在「设计资源」点「本级书签」，只看还没分进子目录的 5 条。">本级书签</button><button type="button" aria-pressed="false" data-file="preview/batch.png" data-desc="从卡片间隙拖出选框，给选中的 4 条书签统一加标签或移动。">框选整理</button><button type="button" aria-pressed="false" data-file="preview/group.png" data-desc="固定每天要打开的网页，把列表和磁贴排在一起。">常用分组</button><button type="button" aria-pressed="false" data-file="preview/night.png" data-desc="用深色主题阅读，文件夹和书签仍有对应的颜色。">深色模式</button></div>
+<button type="button" class="zoom" aria-label="放大示例界面" id="scene"><img width="1755" height="1170" alt="在同一页看各个分类，卡片底色和左侧文件夹对应。" src="preview/day.png"></button>
+<p id="caption" aria-live="polite">在同一页看各个分类，卡片底色和左侧文件夹对应。</p>
+</div></div></section>
+<div class="wrap">
+<div class="overview">
+<a href="#start"><b>把收藏带进来　↘</b>导入 Chrome、Edge、Firefox 的书签，保留原来的文件夹层级。</a>
+<a href="#groups"><b>一份书签，多处取用　↘</b>按类别存一份，再把它放进需要的项目分组。列表、磁贴都能用。</a>
+<a href="#storage"><b>关掉览页也能打开　↘</b>一条书签对应一个 .url 快捷方式，整个书签库保存在你选的文件夹里。</a>
+</div>
+<div class="chapters"><div id="cover" hidden><img width="1500" height="1000" src="images/01-overview.png" alt="览页浅色主界面，分类树与紧凑视图中的书签颜色一一对应"></div><section class="story" id="start">
+<button type="button" class="zoom" aria-label="放大图片 · 把散在几个浏览器里的收藏合起来"><img src="images/02-transfer.png" alt="Chrome、Edge、Firefox 的收藏汇入同一书签库，设置中提供 HTML 导入与导出" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>02 / 14</span>导入导出</p><h2>把散在几个浏览器里的收藏合起来</h2>
+<p>工作用 Chrome，日常用 Edge，旧资料还在 Firefox？分别导出书签 HTML，在「软件设置 → 浏览器书签」逐份导入。文件夹层级一起保留，重复和无效网址自动跳过。</p>
+<p>换浏览器时也能反向导出 HTML。已有一整套 .url 文件夹？备份后直接选它作为书签库，就能开始整理。</p>
+<details><summary>换浏览器和换电脑，做法不同</summary><p>导出 HTML 包含有效书签的地址、标题、路径、标签和备注，接收方可能忽略附加字段。分组、回收站、访问历史和图标缓存请随整个目录备份。</p></details>
+</div></section>
+<section class="story" id="manage">
+<button type="button" class="zoom" aria-label="放大图片 · 从 114 条里挑出还没细分的 5 条"><img src="images/03-tree.png" alt="设计资源下有 114 条书签，本级 5 条，另有灵感、字体和插画三个子分类" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>03 / 14</span>分类整理</p><h2>从 114 条里挑出还没细分的 5 条</h2>
+<p>打开「设计资源」，灵感、字体、插画连同子目录一起看。点「本级书签」，立刻只剩直接存在这一层的 5 条。想收拾散落在根目录里的网页，再点「未分类」。</p>
+<p>分支线标出父子关系，书签底色跟随文件夹。可一键收起整棵树，也能点顶部路径回到任意上级。筛选不会创建多余的文件夹。</p>
+</div></section>
+<section class="story" id="04-folders">
+<button type="button" class="zoom" aria-label="放大图片 · 重新排个顺序，还是搬整个文件夹？"><img src="images/04-folders.png" alt="将字体文件夹移入工作台之前，确认窗口列出两条路径和涉及的 28 条书签" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>04 / 14</span>分类整理</p><h2>重新排个顺序，还是搬整个文件夹？</h2>
+<p>抓住左侧六点手柄，拖到同级行的上下边缘就能排序，颜色跟着分类走。拖到另一个文件夹中间，先核对原路径、新路径和涉及的书签数，确认后才会移动。</p>
+<p>拖到「全部书签」可回到顶层，按 Esc 可取消。右键还能建子分类、改名或删空目录。跨层移动和改名会同时改变磁盘上的真实目录。</p>
+</div></section>
+<section class="story" id="05-batch">
+<button type="button" class="zoom" aria-label="放大图片 · 用文件夹管类别，用标签串起项目"><img src="images/05-batch.png" alt="框选四条书签后，顶部出现加入分组、移动、添加标签和删除等操作" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>05 / 14</span>分类整理</p><h2>用文件夹管类别，用标签串起项目</h2>
+<p>从卡片间隙拖出选框，给字体、配色和插画一起加上「春季改版」。它们依旧各归各位。下次点一下标签，就能把同一项目的网页放到一起看。</p>
+<p>按住 Ctrl 或 Shift 追加框选。批量模式能跨页勾选，统一移动、加标签、加入常用分组或移入回收站。单条书签可以直接拖进分类。</p>
+<details><summary>移动后，去哪儿核对？</summary><p>「全部书签」包含所有分类，移动后仍会显示这条书签。点目标分类，或右键选「在文件夹中显示」，就能确认它在磁盘上的新位置。</p></details>
+</div></section>
+<section class="story" id="find">
+<button type="button" class="zoom" aria-label="放大图片 · 只记得几个词，也能找到那一页"><img src="images/06-search.png" alt="用项目名与分类名组合搜索，旁边是包含按域名排序在内的六种排序方式" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>06 / 14</span>搜索查重</p><h2>只记得几个词，也能找到那一页</h2>
+<p>在「全部书签」按 Ctrl + K 或 Ctrl + F，试着搜「春季改版 设计」。空格分开多个词，标题、网址、文件夹、标签和备注都能匹配。先选分类，还能把搜索范围缩小。</p>
+<p>支持按添加时间正序或倒序、标题、访问次数、最近访问和域名排序。同一主域名的页面会排在一起。「最近访问」记录从桌面端打开的网页。</p>
+<details><summary>一万条书签，怎么测的？</summary><p>v0.1.0 在独立测试目录中分 50 个文件夹写入 10,000 个 .url 快捷方式，重新载入后用多个关键词搜索，并核对了结果总数和最后一页。</p></details>
+</div></section>
+<section class="story" id="07-cleanup">
+<button type="button" class="zoom" aria-label="放大图片 · 标题改过，也能认出重复收藏"><img src="images/07-cleanup.png" alt="重复网址页面对照不同标题和分类，回收站提供恢复与永久删除" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>07 / 14</span>搜索查重</p><h2>标题改过，也能认出重复收藏</h2>
+<p>同一篇文章，先后存成「配色参考」和「灵感备忘」？打开「重复网址」，按地址核对它们来自哪些分类。手动添加时遇到重复提醒，需要保留两份也能继续保存。</p>
+<p>在览页里删错了，可从回收站单条或批量恢复，原分组中的入口也会回来。直接从资源管理器删除的文件不进入览页回收站。</p>
+</div></section>
+<section class="story" id="open">
+<button type="button" class="zoom" aria-label="放大图片 · 同一个链接，今天用哪个账号打开？"><img src="images/08-browsers.png" alt="书签悬停栏展示多个带角标的浏览器配置，设置中可把工作配置排到最前" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>08 / 14</span>浏览器与插件</p><h2>同一个链接，今天用哪个账号打开？</h2>
+<p>单击使用系统默认浏览器。临时切换时，把鼠标停在书签上，点想用的浏览器图标。数字角标区分同一浏览器的不同用户配置，悬停可看名称，选项多了可以翻页。</p>
+<p>「软件设置 → 浏览器管理」能调整顺序，悬停栏、右键菜单和分组顶部一起更新。新增浏览器后按 F5 重新检测。未注册的便携版或自定义配置可能无法识别。</p>
+</div></section>
+<section class="story" id="09-extension">
+<button type="button" class="zoom" aria-label="放大图片 · 在浏览器里点收藏，顺手写下用途"><img src="images/09-extension.png" alt="从扩展中的当前网页发送到桌面端，保存窗口可选分类、常用分组并填写标签和备注" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>09 / 14</span>浏览器与插件</p><h2>在浏览器里点收藏，顺手写下用途</h2>
+<p>在 Chrome 或 Edge 点「收藏到览页」，或试试 Alt + Shift + L。标题与网址自动带入桌面端。按名称或路径搜分类，找不到就点 ＋ 新建，再填上标签、备注和常用分组，确认保存。</p>
+<p>首次使用，在「软件设置 → 浏览器助手 → 管理接入」开启接入，再从浏览器扩展管理页用开发人员模式加载随包的 extension 文件夹。每个配置单独加载。</p>
+<details><summary>不装插件也能快速收藏</summary><p>在浏览器助手里复制书签栏按钮代码，按说明添加到收藏栏。也可以复制网址，回到览页按 Ctrl + V。遇到新标签页等特殊页面，扩展也能手动粘贴网页地址。</p></details>
+</div></section>
+<section class="story" id="groups">
+<button type="button" class="zoom" aria-label="放大图片 · 一份书签，放进几个工作场景"><img src="images/10-groups.png" alt="同一份设计规范同时出现在磁贴和列表分组中，连接线标出两处入口" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>10 / 14</span>常用分组</p><h2>一份书签，放进几个工作场景</h2>
+<p>「界面设计规范」归档在设计资源里，也能同时出现在「设计灵感」与「项目进行中」。改一次网址，两处一起更新。项目结束删掉分组，原来的快捷方式还在。</p>
+<p>清空搜索，拖动组头跨列换位，短列下面的空白也能用上。列表里的书签可拖动排序或右键置顶。组内独立翻页，找组名和找网页共用一个搜索框。</p>
+</div></section>
+<section class="story" id="11-tiles">
+<button type="button" class="zoom" aria-label="放大图片 · 把每天都用的几页，排成自己的工具栏"><img src="images/11-tiles.png" alt="左侧将磁贴拖向带编号的浏览器，右侧扩展显示对应的磁贴布局和列表" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>11 / 14</span>常用分组</p><h2>把每天都用的几页，排成自己的工具栏</h2>
+<p>六格一行，小、中、宽、大四种磁贴自由搭配。把常用工具放大，给不同任务留出空格。同尺寸可以交换，想再排满就选「恢复紧凑排列」。列表也能与磁贴混排。</p>
+<p>在桌面把磁贴或列表书签拖到浏览器图标，用指定配置打开。扩展里点一下就在当前配置开新标签页，桌面主窗口关着也能用。分组可折叠、刷新，尺寸和空位都保留。</p>
+<details><summary>试着空出一格</summary><p>小磁贴占 1×1 格，中号 2×2，宽版 4×2，大号 4×4。清空搜索后拖动，绿色可放，红色表示空间不够。切回列表再切回来，布局仍会保留。</p></details>
+</div></section>
+<section class="story" id="local">
+<button type="button" class="zoom" aria-label="放大图片 · 对照资料、快速浏览，各有合适的视图"><img src="images/12-views.png" alt="同一批网页分别使用卡片、紧凑和列表视图，展示的信息密度各不相同" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>12 / 14</span>视图与备份</p><h2>对照资料、快速浏览，各有合适的视图</h2>
+<p>想看当初为什么收藏，用卡片读标签和备注。想一屏多看几条，切到紧凑视图。清查旧资料时，换成列表对照路径和日期，右键就能复制网址或定位真实文件。</p>
+<p>普通视图每页 60 条，可以输入页码直接跳转。常用分组每组每页 30 条。按 Ctrl + A 选中普通视图当前页，翻页后还能接着挑。</p>
+</div></section>
+<section class="story" id="13-display">
+<button type="button" class="zoom" aria-label="放大图片 · 只留标题和图标，照样能搜网址"><img src="images/13-display.png" alt="对比浅色和深色界面，隐藏网址后只保留图标与标题，并列出常用快捷键" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>13 / 14</span>视图与备份</p><h2>只留标题和图标，照样能搜网址</h2>
+<p>点眼睛就能收起网址，域名仍可搜索。想看网址又不想强调域名，可在显示设置关闭默认开启的高亮。深浅主题、侧栏宽度、视图和网址显示偏好都能用 JSON 带走。</p>
+<p>新建书签时会尝试联网获取网站图标，之后读取本地缓存。右键可以单独刷新，也能更新当页。浏览时自动补全可选，默认关闭。</p>
+<details><summary>键盘也能完成一轮整理</summary><p>方向键切换焦点，Enter 打开，F2 编辑，Shift + F10 打开右键菜单。按 Esc 可清除搜索或退出批量模式。侧栏不够宽就拖动右边缘，双击还原。</p></details>
+</div></section>
+<section class="story" id="storage">
+<button type="button" class="zoom" aria-label="放大图片 · 关掉览页，收藏依然在手边"><img src="images/14-local.png" alt="资源管理器中的分类、网页快捷方式和保存分组等信息的隐藏目录 .leafmark" width="1500" height="1000"></button>
+<div class="copy"><p class="reading"><span>14 / 14</span>视图与备份</p><h2>关掉览页，收藏依然在手边</h2>
+<p>无需注册。打开资源管理器，分类就是文件夹，双击 .url 就能访问网页。「切换」可以在工作库和个人库之间切换，原文件留在原处。书签和备注以明文保存在本机。</p>
+<p>换电脑前先退出览页，复制整个书签库，记得带上隐藏的 .leafmark。分组、备注、标签、访问记录、图标和回收站都在里面。HTML 适合交换书签，完整备份请保留整个目录。</p>
+<details><summary>在资源管理器里重新整理过？</summary><p>按 F5 重新扫描。文件临时移出后，览页会尝试恢复分组关联。目录重建后，只有完整网址能唯一匹配时才会自动关联。大量移动前建议先备份。</p></details>
+</div></section>
+</div>
+<section class="tips"><h2>再试试这些小细节</h2><div><details><summary>手里只有一段网址，也能收藏吗？</summary><p>在主界面按 Ctrl + V，或者用 Ctrl + N 打开添加窗口。省略协议时会补上 HTTPS，标题留空就用域名。保存时按路径找文件夹，临时建个子分类也不用离开窗口。</p></details>
+<details><summary>同一台电脑，怎么分开工作和个人账号？</summary><p>把工作和个人浏览器配置分别排到顺手的位置。排序只影响本机，不改变系统默认浏览器。若连书签库也要分开，可在设置里切换到另一套文件夹。</p></details>
+<details><summary>项目已经结束，怎样收起整组入口？</summary><p>右键组头可编辑或删除分组，原书签仍在。选中组内书签按 Delete，只移出本组。在普通视图按 Delete 则会移入览页回收站，所有分组暂时隐藏这条书签。</p></details>
+<details><summary>同一个网页，在两组里能长得不一样吗？</summary><p>可以。给项目组里的看板留一块宽磁贴，在日常组里只占一小格。列表里的常用项可以右键置顶，悬停在只有图标的磁贴上可以查看标题。</p></details>
+<details><summary>浏览器插件会读取什么？</summary><p>收藏时读取当前页标题和网址，展示分组时从本机助手读取保存的网页、分组、布局、主题和可用图标。扩展不读取完整浏览历史。想停用，可在浏览器助手关闭接入并移除扩展。</p></details>
+<details><summary>换设备时，连使用习惯也能带走吗？</summary><p>在「软件设置 → 显示设置」导出 JSON，再到新电脑上导入。浏览器排序、接入权限和图标联网偏好留在本机。需要便携配置时，程序旁的 portable.flag 可让偏好保存在旁边的 profile 文件夹里。</p></details></div></section>
+</div>
+</main>
+<footer><div class="wrap">
+<p class="meta">览页 Lanyfolio</p><h2>先试试每天都要打开的三个网页</h2>
+<ol class="steps"><li>完整解压 Lanyfolio-v0.1.0-Windows-x64.zip，运行「览页.exe」，选一个空文件夹。</li><li>按 Ctrl + N 新建书签，或复制网址后按 Ctrl + V。先加一份常查的文档、一个看板和一篇想读的文章。</li><li>新建「每天都用」分组，把三条书签放进去。将看板磁贴拖到工作配置上，试试用指定账号打开。</li></ol>
+<div class="end"><span>适用于 Windows x64，需 Microsoft Edge WebView2 运行时。览页 v0.1.0 采用 GPL-3.0-only 许可。画面使用示例书签与示意图标。浏览器扩展为可选组件，需在本机开启接入并手动加载。获取网站图标时会连接对应网站。</span><a href="#top">回到顶部　↑</a></div></div></footer>
+<dialog aria-label="大图预览"><div class="bar"><strong></strong><button id="size">查看原图</button><button id="close" aria-label="关闭预览">×</button></div><div class="canvas"><img alt=""></div></dialog>
+<script>
+const el=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const preview=el('#scene img'),tabs=all('.switches button');
+tabs.forEach(tab=>tab.onclick=()=>{
+  tabs.forEach(b=>b.setAttribute('aria-pressed',String(tab===b)));
+  preview.src=tab.dataset.file;
+  preview.alt=tab.dataset.desc;
+  el('#caption').textContent=tab.dataset.desc;
+});
+const dlg=el('dialog'),canvas=el('.canvas'),size=el('#size');
+function resize(full){
+  canvas.classList.toggle('full',full);
+  size.textContent=full?'适应窗口':'查看原图';
+  canvas.scrollTo(0,0);
+}
+all('.zoom').forEach(button=>button.onclick=()=>{
+  const img=button.querySelector('img');
+  el('dialog strong').textContent=img.alt;
+  el('dialog img').alt=img.alt;
+  el('dialog img').src=img.src;
+  dlg.showModal();
+  resize(false);
+});
+size.onclick=()=>resize(!canvas.classList.contains('full'));
+el('#close').onclick=()=>dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+const links=all('nav a');
+function active(){
+  const current=links.filter(a=>el(a.hash).getBoundingClientRect().top<innerHeight*.42).pop();
+  for (const link of links) {
+    if(link===current) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll',active,{passive:true});
+addEventListener('resize',active);
+active();
+</script></body></html>
