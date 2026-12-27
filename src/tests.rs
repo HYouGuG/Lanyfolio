@@ -202,7 +202,7 @@ fn quick_groups_follow_individual_shortcuts_and_reopen() {
 }
 
 #[test]
-fn quick_group_paging_and_expansion() {
+fn quick_group_paging_and_layout() {
     let dir = Temp::new();
     let mut lib = dir.lib();
     let keys: Vec<_> = (0..33).map(|i| lib.save("", "", Mark {
@@ -212,14 +212,15 @@ fn quick_group_paging_and_expansion() {
     let page = lib.query(&json!({"view":"groups","groupPages":{"常用":1}}));
     assert_eq!(page["items"].as_array().unwrap().len(),3);
     assert_eq!(page["items"][0]["key"],keys[30]);
-    lib.change_group(&json!({"action":"expand","group":"常用","expanded":false})).unwrap();
+    lib.change_group(&json!({"action":"layout","layout":[{"name":"常用","column":2}]})).unwrap();
+    assert!(lib.change_group(&json!({"action":"layout","layout":[]})).is_err());
     let lib = dir.lib();
     let page = lib.query(&json!({"view":"groups"}));
-    assert_eq!(page["groups"][0]["count"],33);
-    assert_eq!(page["items"],json!([]));
+    assert_eq!(page["groups"][0]["column"],2);
+    assert_eq!(page["items"].as_array().unwrap().len(),30);
     let matches = lib.query(&json!({"view":"groups","q":"资料 32"}));
     assert_eq!(matches["items"][0]["key"],keys[32]);
-    assert_eq!(lib.query(&json!({"view":"groups"}))["items"],json!([]));
+    assert_eq!(lib.query(&json!({"view":"groups"}))["items"],page["items"]);
     let path = dir.0.join(DATA).join("groups.json");
     fs::write(&path, b"broken").unwrap();
     let mut lib = dir.lib();
@@ -727,4 +728,32 @@ fn reorder_group_only_and_keep_sources(){
     assert_eq!(data["items"][0]["key"],c);
     assert_eq!(data["items"][3]["key"],a);
     assert_eq!(data["total"],6);
+}
+
+#[test]
+fn group_layout_survives_reopen_rename_and_legacy_collapsed_state(){
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let key=lib.save("","",sample(),false).unwrap();
+    for name in ["A","B","C"]{
+        lib.change_group(&json!({"action":"create","name":name,"keys":[key]})).unwrap();
+    }
+    let path=dir.0.join(DATA).join("groups.json");
+    let mut data:serde_json::Value=serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    for g in data.as_array_mut().unwrap(){
+        g.as_object_mut().unwrap().remove("column");
+        g["expanded"]=json!(false);
+    }
+    fs::write(path,serde_json::to_vec(&data).unwrap()).unwrap();
+    let mut lib=dir.lib();
+    let q=json!({"view":"groups"});
+    assert_eq!(lib.query(&q)["items"].as_array().unwrap().len(),3);
+    lib.change_group(&json!({"action":"layout","layout":[{"name":"B","column":0},{"name":"A","column":1},{"name":"C","column":0}]})).unwrap();
+    lib.change_group(&json!({"action":"rename","group":"C","name":"D"})).unwrap();
+    assert!(lib.change_group(&json!({"action":"layout","layout":[{"name":"A","column":0},{"name":"A","column":1}]})).is_err());
+    let page=dir.lib().query(&q);
+    assert_eq!(page["groups"][2]["name"],"D");
+    assert_eq!(page["groups"][2]["column"],0);
+    assert_eq!(page["groups"][1]["column"],1);
+    assert_eq!(page["total"],3);
 }

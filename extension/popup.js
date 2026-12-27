@@ -10,7 +10,7 @@ function prepare(raw,title){
   const url=web(raw);
   const name=Array.from(title||url.hostname).slice(0,500).join('');
   $('#title').textContent=name;
-  $('#url').textContent=$('#url').title=url.href;
+  $('#title').title=url.href;
   const link='lanyfolio://add?url='+encodeURIComponent(url.href)+'&title='+encodeURIComponent(name);
   if(link.length>30000||url.href.length>16384){
     $('#help').textContent='这个网址过长，请先缩短网址。';
@@ -82,7 +82,7 @@ function renderGroups(box,groups,icons={}){
         badge.textContent='';badge.append(img);
       }
       const info=label('span','linktext','');
-      info.append(label('span','name',a.title),label('small','domain',host.replace(/^www\./,'')));
+      info.append(label('span','name',a.title));
       a.style.setProperty('--tone',symbol.style.color);
       a.append(badge,info);
       a.target='_blank';a.rel='noopener noreferrer';

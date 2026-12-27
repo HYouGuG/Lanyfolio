@@ -37,7 +37,7 @@ function bookmarkHarness(){
   };
   const escape=app.slice(app.indexOf('const h ='),app.indexOf('const icons='));
   const cards=app.slice(app.indexOf('function shortDate('),app.indexOf('function render('));
-  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,searchOpen,groupPages,setFolders,folderPlan,dropFolder,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
+  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,tileColumns,tileLayout,groupPages,setFolders,folderPlan,dropFolder,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
 }
 test('The folder tree keeps nested branches and distinct sibling/ancestor colours, even when initially collapsed',()=>{
   const api=bookmarkHarness();
@@ -131,23 +131,30 @@ test('Quick panels escape custom names and keep group actions distinct from book
   const section={name:'<工作> "01"',index:2,expanded:true,count:31,size:30,start:0,end:1,page:0};
   const html=groupPanel(section);
   assert.match(html,/&lt;工作&gt; &quot;01&quot;/);
-  assert.match(html,/aria-expanded="true"/);
+  assert.doesNotMatch(html,/aria-expanded|data-group-act="toggle"/);
   assert.match(html,/data-group-act="next"/);
   assert.match(html,/A &lt;示例&gt;/);
   assert.doesNotMatch(html,/card-bottom|data-act="star"/);
-  const closed=groupPanel({...section,expanded:false,end:0});
-  assert.match(closed,/aria-expanded="false"/);
-  assert.doesNotMatch(closed,/<article/);
+  assert.match(html,/group-handle/);
 });
-test('Search-only group expansion and page numbers reset when the search changes',()=>{
-  const {state,groupQuery,groupPages,searchOpen}=bookmarkHarness();
+test('Search resets group pagination',()=>{
+  const {state,groupQuery,groupPages}=bookmarkHarness();
   state.input.value='test';groupQuery();
-  groupPages.set('常用',2);searchOpen.set('常用',false);
+  groupPages.set('常用',2);
   assert.equal(groupQuery().groupPages['常用'],2);
-  assert.equal(groupQuery().searchOpen['常用'],false);
   state.input.value='';
-  assert.equal(Object.keys(groupQuery().searchOpen).length,0);
   assert.equal(Object.keys(groupQuery().groupPages).length,0);
+});
+test('Independent tile stacks fill gaps, reorder and reflow without losing layout',()=>{
+  const {tileLayout,tileColumns}=bookmarkHarness();
+  const groups=[2,8,1,1].map((count,i)=>({name:String(i),count}));
+  const cols=tileColumns(groups,3);
+  assert.equal(JSON.stringify(cols),'[["0"],["1"],["2","3"]]');
+  const slots=tileLayout(cols,'3',0,1);
+  assert.equal(JSON.stringify(tileColumns(slots,3)),'[["0","3"],["1"],["2"]]');
+  assert.equal(tileColumns(slots,1)[0].length,4);
+  assert.equal(tileColumns(slots,3)[0].join(','),'0,3');
+  assert.equal(tileColumns(tileLayout(tileColumns(slots,3),'3',0,0),3)[0].join(','),'3,0');
 });
 function iconHarness() {
   const calls = [], messages = [];
@@ -266,6 +273,7 @@ test('Group links preserve titles as text and open only web URLs in new tabs',()
   assert.equal(head.children[1].textContent,'<b>Work</b>');
   assert.equal(box.children[0].children.length,2);
   assert.equal(link.children[1].children[0].textContent,'<test>');
+  assert.equal(link.children[1].children.length,1);
   assert.equal(link.target,'_blank');
 });
 

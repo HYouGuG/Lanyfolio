@@ -94,12 +94,12 @@ function folderBranch(node,current){
       <span class="tree-toggle blank"></span>${ico('book')}<span class="clip">本级书签</span>
       <span class="num">${node.direct}</span>
     </button></div>`:'';
-  const trigger=branch?`<span class="tree-toggle" title="${open?'折叠':'展开'}">${ico(open?'down':'right')}</span>`:'<span class="tree-toggle blank"></span>';
+  const trigger=branch?`<span class="tree-toggle" title="${open?'折叠':'展开'}">${ico(open?'down':'right')}</span>`:'';
   return `<div class="tree-node${ancestor?' ancestor':''}"${folderStyle(dir)}>
     <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)} · 拖动排序或移入其他分类"
       ${branch?`aria-expanded="${open}"`:''} ${active?'aria-current="page"':''}>
-      <span class="grip-dots" aria-hidden="true"></span>${trigger}${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
-      <span class="num">${count}</span><span class="more" title="管理分类">•••</span>
+      <span class="grip-dots" aria-hidden="true"></span>${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
+      ${trigger}<span class="num">${count}</span><span class="more" title="管理分类">•••</span>
     </button>
     ${open?`<div class="tree-children" style="--branch-tone:${node.tone}">${direct}${children.map(c=>folderBranch(c,current)).join('')}</div>`:''}
   </div>`;

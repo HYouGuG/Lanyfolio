@@ -227,22 +227,21 @@ dialog p{font-size:14px;color:#526461;margin:0 0 12px;line-height:1.8;word-break
 #groupTools,.group-head,.group-pages,.pick-tools{display:flex;align-items:center}
 #groupTools{gap:10px}
 #groupTools button{height:35px;font-size:13px;padding:0 12px}
-#foldGroups{color:#617a75}
 #nav [data-view=groups] .ic{color:var(--green);fill:#d7f3e8}
 .group-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr));gap:16px;align-items:start}
 .group-panel{min-width:0;border:1px solid #dfe9e6;border-radius:13px;background:var(--paper);box-shadow:0 2px 5px #1a554a06}
 .group-head{gap:2px;padding:7px;min-height:60px;border-radius:12px}
 .group-head:hover{background:#f5faf8}
-.group-head:has([aria-expanded=true]){background:#f6faf9;border-radius:12px 12px 0 0;border-bottom:1px solid var(--line)}
-.group-toggle{flex:1;min-width:0;height:44px;justify-content:flex-start;gap:9px;padding:0 5px;font-size:15px;font-weight:600}
-.group-toggle:hover{background:transparent;color:var(--green)}
+.group-head{background:#f6faf9;border-radius:12px 12px 0 0;border-bottom:1px solid var(--line)}
+.group-handle{display:flex;align-items:center;flex:1;min-width:0;height:44px;justify-content:flex-start;gap:9px;padding:0 5px;font-size:15px;font-weight:600}
+
 .group-symbol{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px}
 .group-symbol .ic{width:19px;height:19px}
 .group-count{font-size:12px;font-weight:500;color:#718581;margin-left:auto;font-variant-numeric:tabular-nums}
-.group-toggle>.ic{width:15px;height:15px;color:#698781}
+
 .group-head .icon{padding:6px;flex:none}
 .group-head .icon:hover,.group-pages button:hover{background:#e3f3ee;color:var(--green)}
-.group-list{max-height:clamp(205px,55vh,620px);overflow:auto;padding:5px}
+.group-list{max-height:clamp(205px,70vh,680px);overflow:auto;padding:5px}
 .group-list .card{height:56px;padding-left:8px;border:0;border-radius:8px;box-shadow:none}
 .group-list .card:hover,.group-list .card:focus-within{background:#f0f7f5}
 .group-list .card:focus-visible{outline-offset:-2px}
@@ -343,14 +342,14 @@ footer{height:36px}
 :root.dark{color-scheme:dark;--paper:#192325;--ink:#e9f2ef;--line:#344448;--muted:#a2b7b4;--green:#58d3b6;--soft:#233336;--pale:#163e39;--shadow:0 12px 32px #0006;color:var(--ink)}
 .dark body,.dark main,.dark #welcome,.dark #content{background:#111a1c}
 .dark aside{background:#162123}
-.dark .brand,.dark .card .name,.dark h1,.dark dialog,.dark .group-toggle,.dark .block h4{color:var(--ink)}
+.dark .brand,.dark .card .name,.dark h1,.dark dialog,.dark .group-handle,.dark .block h4{color:var(--ink)}
 .dark aside button,.dark .tree-row,.dark .section-head,.dark button.outline,.dark .folder-path button.crumb,.dark .pick-row,.dark .block p,.dark dialog p,.dark .start p,.dark .block li{color:#c4d5d3}
-.dark aside button .ic,.dark .site,.dark .note,.dark small,.dark .hint,.dark .brand span,.dark aside .num,.dark footer,.dark .card-bottom,.dark #foldGroups,.dark .group-count,.dark .pick-tools,.dark .switch button{color:#a4bbb7}
+.dark aside button .ic,.dark .site,.dark .note,.dark small,.dark .hint,.dark .brand span,.dark aside .num,.dark footer,.dark .card-bottom,.dark .group-count,.dark .pick-tools,.dark .switch button{color:#a4bbb7}
 .dark button:hover,.dark .pick-row:hover,.dark .group-head:hover,.dark .group-list .card:hover{background:#304245;color:var(--ink)}
 .dark button.primary{background:#107f6b;color:white}
 .dark button.primary:hover{background:#119680}
 .dark aside button.current,.dark button.active,.dark .pick-row:has(:checked),.dark #batch,.dark .folder-path button.crumb:hover{background:var(--pale);color:var(--green)}
-.dark .search,.dark .switch,.dark kbd,.dark #total,.dark .group-head:has([aria-expanded=true]),.dark #pageIcons[aria-busy=true]{background:#233034;border-color:var(--line);color:#b5ccc8}
+.dark .search,.dark .switch,.dark kbd,.dark #total,.dark .group-head,.dark #pageIcons[aria-busy=true]{background:#233034;border-color:var(--line);color:#b5ccc8}
 .dark .switch button.active{background:#36504f;color:#78ecd2}
 .dark .search input,.dark input,.dark select,.dark textarea{color:var(--ink)}
 .dark .search input:focus{background:transparent}
@@ -392,7 +391,7 @@ header{padding-right:134px}
 .launch b{position:absolute;right:-3px;bottom:-4px;min-width:16px;padding:0 2px;line-height:14px;border-radius:8px;background:#096960;color:#fff;border:1px solid white;font-size:10px}
 .group-grid{gap:11px}
 .group-head{min-height:42px;padding:3px 6px}
-.group-toggle{height:35px;font-size:14px;gap:7px}
+.group-handle{height:35px;font-size:14px;gap:7px}
 .group-symbol{width:25px;height:25px;border-radius:7px}
 .group-symbol .ic{width:16px;height:16px}
 .group-list{padding:3px}
@@ -418,7 +417,7 @@ header{padding-right:134px}
 .grip-dots{display:inline-block;flex:none;width:10px;height:15px;background:radial-gradient(circle,currentColor 1.1px,transparent 1.35px) 0 0/5px 5px;cursor:grab;color:var(--muted);opacity:.68}
 .tree-row:hover .grip-dots,.group-list .card:hover .grip-dots{color:var(--green);opacity:1}
 .tree-row .grip-dots{margin:0 -5px 0 1px}
-.tree-row .grip-dots+.tree-toggle.blank{width:6px}
+
 #folders{--pin:12px;--step:17px}
 .tree-children>.tree-node:has(>.tree-row:not([aria-expanded]))::after{width:calc(var(--step) - 9px)}
 .group-list .card .grip-dots{margin:0 -4px 0 -2px}
@@ -463,3 +462,19 @@ dialog:has(.prefs) .dialog-body{padding:0 20px 12px}
 
 .pref-copy .clip{display:block;font-weight:500;color:var(--ink)}
 #folderPicker .dir-search input{background:transparent}
+
+#folders .tree-row[data-folder] .grip-dots{margin-right:0}
+#folders .tree-row[data-folder] .tree-toggle{margin-left:auto;margin-right:0;order:0}
+#folders .tree-row .tree-toggle+.num,#folders .tree-row .tree-toggle~.more{margin-left:0}
+#folders .tree-row .num,#folders .tree-row .more{width:25px;text-align:right;flex-shrink:0}
+.group-grid{align-items:stretch;min-height:100%;padding:4px 0 12px}
+.tile-column{display:flex;flex-direction:column;gap:11px;min-width:0;border-radius:12px}
+.tile-column .group-panel{flex:none}
+.group-head{cursor:grab;touch-action:none}
+.group-handle .grip-dots{margin-left:-4px;opacity:.65}
+.group-handle:hover .grip-dots{color:var(--green);opacity:1}
+.group-grid.placing .tile-column{outline:1px dashed var(--line);outline-offset:3px}
+.moving-tile{opacity:.32}
+#tile-marker,#tile-ghost{position:fixed;pointer-events:none;z-index:100}
+#tile-marker{height:4px;border-radius:3px;background:var(--green)}
+#tile-ghost{padding:9px 15px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--paper);color:var(--ink);font-weight:600;box-shadow:var(--shadow);border-radius:10px;border:1px solid var(--green)}

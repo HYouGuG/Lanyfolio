@@ -135,6 +135,7 @@ async function query(keep=false){
   showHeading(folder||views.find(v=>v[0]===view)[1]);
   const pages=Math.ceil(total/data.size);
   $('#pager').innerHTML=pages>1?`<button data-act="prev" ${page?'':'disabled'}>${ico('left')}</button><input value="${page+1}" aria-label="跳转页码" id="goto" inputmode="numeric"> / ${pages}<button data-act="next" ${page+1<pages?'':'disabled'}>${ico('right')}</button>`:`共 ${total.toLocaleString()} 条书签`;
+  groupObserver?.disconnect();
   if(grouped)renderGroups(data.groups);
   else render();
   updateIconButton();
@@ -855,6 +856,7 @@ function setupMarquee(){
   window.addEventListener('click',e=>{if(ignoreClick&&content.contains(e.target)){e.preventDefault();e.stopPropagation()}},true);
 }
 setupMarquee();
+setupGroupBoard();
 setupFolderDrag();
 wait('正在读取书签…',async()=>{
   try{await setupDisplay();useState(await request('init'));await query();await readBrowsers()}

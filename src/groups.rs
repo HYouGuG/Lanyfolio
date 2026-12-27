@@ -20,7 +20,8 @@ struct Source {
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Group {
     name: String,
-    expanded: bool,
+    #[serde(default)]
+    column: Option<usize>,
     members: Vec<u64>,
     // Keep the ordered IDs for older clients, but make groups recoverable
     // without index.json. Shared bookmarks have the same ID in every group.
@@ -153,22 +154,17 @@ impl Library {
             if members.is_empty() && !tokens.iter().all(|t| name.contains(t)) {
                 continue;
             }
-            let expanded = if tokens.is_empty() {
-                group.expanded
-            } else {
-                req["searchOpen"][&group.name].as_bool().unwrap_or(true)
-            };
             let page = (req["groupPages"][&group.name].as_u64().unwrap_or(0) as usize)
                 .min(members.len().saturating_sub(1) / SIZE);
             let start = items.len();
-            if expanded {
+            {
                 for (key, mark) in members.iter().skip(page * SIZE).take(SIZE) {
                     items.push(json!({"key":key, "folder":parent(key), "domain":mark.domain,
                         "item":mark, "group":group.name}));
                 }
             }
             total += members.len();
-            sections.push(json!({"name":group.name, "index":index, "expanded":expanded,
+            sections.push(json!({"name":group.name, "index":index, "column":group.column,
                 "page":page, "size":SIZE, "count":members.len(), "start":start, "end":items.len()}));
         }
         json!({"groups":sections, "items":items, "total":total, "page":0, "size":SIZE})
@@ -210,7 +206,6 @@ impl Library {
         if changed {
             self.write_index()?;
         }
-        group.expanded = true;
         Ok(group.members.len() - before)
     }
 
@@ -231,7 +226,7 @@ impl Library {
                 return Err("已有同名常用分组".into());
             }
             if action == "create" {
-                groups.push(Group { name: new, expanded: true, members: Vec::new(), sources: BTreeMap::new() });
+                groups.push(Group { name: new, column: None, members: Vec::new(), sources: BTreeMap::new() });
             } else {
                 groups[pos.ok_or("分组不存在")?].name = new;
             }
@@ -250,13 +245,19 @@ impl Library {
                 let group = groups.remove(from);
                 groups.insert(to, group);
             }
-            "expand" => {
-                let expanded = req["expanded"].as_bool().ok_or("请指定展开状态")?;
-                if name.is_empty() {
-                    for g in &mut groups { g.expanded = expanded; }
-                } else {
-                    groups[pos.ok_or("分组不存在")?].expanded = expanded;
+            "layout" => {
+                // Only accept a complete permutation, never drop a filtered or stale group.
+                let layout = req["layout"].as_array().ok_or("缺少分组布局")?;
+                let mut available: HashMap<_,_> = groups.into_iter()
+                    .map(|g| (g.name.clone(),g)).collect();
+                groups = Vec::new();
+                for slot in layout {
+                    let mut group=available.remove(text(slot,"name")).ok_or("分组已变化，请刷新")?;
+                    let column=slot["column"].as_u64().filter(|c|*c<128).ok_or("无效的列位置")?;
+                    group.column=Some(column as usize);
+                    groups.push(group);
                 }
+                if !available.is_empty(){return Err("分组布局不完整，请刷新".into())}
             }
             "detach" | "first" | "reorder" => {
                 let group = &mut groups[pos.ok_or("分组不存在")?];

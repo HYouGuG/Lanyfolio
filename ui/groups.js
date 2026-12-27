@@ -1,17 +1,15 @@
 'use strict';
-// Search expansion and pagination are temporary. Only explicit toggles in the
-// unfiltered view change how a group opens the next time the library is used.
-const groupPages=new Map(),searchOpen=new Map();
+const groupPages=new Map();
 let groupSearch='',sections=[];
 function resetGroups(){
-  groupPages.clear();searchOpen.clear();groupSearch='';sections=[];
+  groupPages.clear();groupSearch='';sections=[];
 }
 function groupQuery(){
   const search=input.value.trim();
   if(search!==groupSearch){
-    groupSearch=search;groupPages.clear();searchOpen.clear();
+    groupSearch=search;groupPages.clear();
   }
-  return {groupPages:Object.fromEntries(groupPages),searchOpen:Object.fromEntries(searchOpen)};
+  return {groupPages:Object.fromEntries(groupPages)};
 }
 function groupOptions(current){
   return lib.groups.map(name=>`<option value="${h(name)}" ${name===current?'selected':''}>${h(name)}</option>`).join('');
@@ -28,15 +26,16 @@ function groupPanel(g){
   const prompt=`<button class="group-prompt" data-group-act="pick">${ico('plus')}从书签库添加</button>`;
   return `<section class="group-panel" data-group="${h(g.name)}">
     <div class="group-head">
-      <button class="group-toggle" data-group-act="toggle" aria-expanded="${g.expanded}" aria-controls="members-${g.index}" title="${h(g.name)}">
+      <div class="group-handle" title="${groupSearch?'清空搜索后可拖动分组':'拖动分组到其他位置'}">
+        <span class="grip-dots" aria-hidden="true"></span>
         <span class="group-symbol" style="${color(g.name)}">${ico('layers')}</span>
-        <span class="clip">${h(g.name)}</span><span class="group-count">${g.count}</span>${ico(g.expanded?'down':'right')}
-      </button>
+        <span class="clip">${h(g.name)}</span><span class="group-count">${g.count}</span>
+      </div>
       <button class="icon" data-group-act="pick" title="添加已有书签">${ico('plus')}</button>
       <button class="icon" data-group-act="menu" title="管理分组">${ico('dots')}</button>
     </div>
-    <div id="members-${g.index}" ${g.expanded?'':'hidden'}>
-      <div class="group-list compact">${g.expanded?(members||prompt):''}</div>${paging}
+    <div id="members-${g.index}">
+      <div class="group-list compact">${members||prompt}</div>${paging}
     </div>
   </section>`;
 }
@@ -45,21 +44,22 @@ function renderGroups(groups){
   $('#batch').hidden=true;
   $('#total').textContent=sections.length;
   $('#pager').textContent=`${sections.length} 个分组 · ${total} 条书签`;
-  const allOpen=sections.every(g=>g.expanded);
-  const fold=$('#foldGroups');
-  fold.hidden=!sections.length;
-  fold.innerHTML=ico(allOpen?'up':'lower')+(allOpen?'全部收起':'全部展开');
   $('[data-group-act=create]').disabled=!!lib.groupError;
   if(sections.length){
     const offsets=new Map($$('.group-panel').map(el=>[el.dataset.group,el.querySelector('.group-list').scrollTop]));
-    content.innerHTML=`<div class="group-grid">${sections.map(groupPanel).join('')}</div>`;
+    content.innerHTML='<div class="group-grid"></div>';
+    const board=content.firstElementChild;
+    board.innerHTML=sections.map(groupPanel).join('');
+    arrangeGroups(board);
+    groupObserver=new ResizeObserver(()=>{if(board.isConnected&&!tileDrag)arrangeGroups(board)});
+    groupObserver.observe(board);
     for(const el of $$('.group-panel')){
       el.querySelector('.group-list').scrollTop=offsets.get(el.dataset.group)||0;
     }
     return;
   }
   const title=lib.groupError?'暂时无法读取常用分组':groupSearch?'没有匹配的常用分组或书签':'把常用书签放在一起';
-  const hint=lib.groupError|| (groupSearch?'请尝试其他关键词。':'从不同文件夹挑选书签，点击分组即可展开。原书签会留在原处。');
+  const hint=lib.groupError|| (groupSearch?'请尝试其他关键词。':'从不同文件夹挑选书签，拖动组标题调整位置。原书签会留在原处。');
   const action=lib.groupError?'':groupSearch?button('clear','清除搜索','x','primary'):
     `<button class="primary" data-group-act="create">${ico('plus')}新建常用分组</button>`;
   content.innerHTML=`<div class="empty"><div class="empty-mark">${ico(groupSearch?'search':'bolt')}</div>
@@ -81,7 +81,7 @@ async function changeGroup(action,params={},message=''){
       action==='create'?'已创建「'+name+'」':'所选书签已在这个分组中';
   }
   if(['first','detach','rename','remove'].includes(action))groupPages.delete(params.group);
-  if(action!=='expand')sidebar();
+  sidebar();
   await query(true);
   if(view==='groups'&&['create','add','rename','move','first'].includes(action)){
     const target=params.name||params.group;
@@ -98,14 +98,17 @@ function groupItem(action,row){
   return changeGroup(action,{group:row.group,key:row.key},action==='first'?'已移至组顶':'已移出分组，原书签已保留');
 }
 function groupMenu(name,anchor){
-  const i=lib.groups.indexOf(name);
   const items=[
     ['添加已有书签','plus',()=>pickBookmarks(name)],
     ['新建书签到本组','book',()=>editor(null,null,name)],
     ['重命名分组','edit',()=>renameGroup(name)]
   ];
-  if(i>0)items.push(['前移分组','up',()=>changeGroup('move',{group:name,to:i-1})]);
-  if(i<lib.groups.length-1)items.push(['后移分组','lower',()=>changeGroup('move',{group:name,to:i+1})]);
+  if(!groupSearch){
+    const col=$$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
+    const i=col?[...col.children].findIndex(p=>p.dataset.group===name):-1;
+    if(i>0)items.push(['向上移动','up',()=>saveTile(name,col,i-1)]);
+    if(col&&i>=0&&i<col.children.length-1)items.push(['向下移动','lower',()=>saveTile(name,col,i+1)]);
+  }
   items.push(['删除分组','trash',()=>modal('删除常用分组',`<p>将删除「${h(name)}」分组。组内的书签和其他分组都会保留。</p>`,
     '删除分组',()=>changeGroup('remove',{group:name},'已删除分组，原书签已保留'),true)]);
   popup(items,anchor);
@@ -119,22 +122,14 @@ async function groupAction(el){
   const group=el.closest('[data-group]')?.dataset.group||'';
   const section=sections.find(g=>g.name===group);
   if(action==='create')return pickBookmarks();
-  if(!section&&action!=='fold')return;
+  if(!section)return;
   if(action==='pick')return pickBookmarks(group);
   if(action==='menu')return groupMenu(group,el);
   if(action==='next'||action==='prev'){
     groupPages.set(group,section.page+(action==='next'?1:-1));
     el.closest('[data-group]').querySelector('.group-list').scrollTop=0;
     await query(true);
-  }else{
-    const expanded=action==='fold'?!sections.every(g=>g.expanded):!section.expanded;
-    if(groupSearch){
-      for(const g of sections)if(!group||group===g.name)searchOpen.set(g.name,expanded);
-      await query(true);
-    }else await changeGroup('expand',{group,expanded});
   }
-  const target=$$('.group-panel').find(el=>el.dataset.group===group);
-  target?.querySelector('.group-toggle').focus({preventScroll:true});
 }
 
 // This dialog also works from the regular bookmark menu and multi-select bar.
@@ -206,4 +201,117 @@ function pickBookmarks(group=''){
   search.oninput=()=>{serial++;clearTimeout(timer);timer=setTimeout(()=>load(0).catch(fail),120)};
   search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
   load(0).catch(fail);
+}
+
+// Each column stacks independently. A narrow window temporarily wraps saved
+// column positions without writing a new layout.
+let groupObserver=null,tileDrag=null;
+function tileColumns(groups,count,filtered=false){
+  const columns=Array.from({length:count},()=>[]),heights=Array(count).fill(0);
+  for(const g of groups){
+    const col=!filtered&&Number.isInteger(g.column)?g.column%count:heights.indexOf(Math.min(...heights));
+    columns[col].push(g.name);
+    heights[col]+=60+Math.min(9,Math.max(1,g.count))*49;
+  }
+  return columns;
+}
+function arrangeGroups(board){
+  const n=Math.max(1,Math.floor((board.clientWidth+11)/276));
+  if(+board.dataset.cols===n)return;
+  board.dataset.cols=n;
+  board.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  const panels=new Map([...board.querySelectorAll('.group-panel')].map(el=>[el.dataset.group,el]));
+  const columns=tileColumns(sections,n,!!groupSearch).map(names=>{
+    const col=document.createElement('div');
+    col.className='tile-column';
+    for(const name of names)col.append(panels.get(name));
+    return col;
+  });
+  board.replaceChildren(...columns);
+}
+function tileLayout(columns,name,column,index){
+  const next=columns.map(col=>col.filter(n=>n!==name));
+  next[column].splice(index,0,name);
+  const layout=[];
+  for(let i=0;i<Math.max(...next.map(col=>col.length));i++){
+    next.forEach((col,column)=>{if(i<col.length)layout.push({name:col[i],column})});
+  }
+  return layout;
+}
+function saveTile(name,col,index){
+  const cols=[...col.parentElement.children];
+  const columns=cols.map(c=>[...c.children].map(p=>p.dataset.group));
+  const layout=tileLayout(columns,name,cols.indexOf(col),index);
+  return changeGroup('layout',{layout});
+}
+function setupGroupBoard(){
+  const marker=document.createElement('div'),ghost=document.createElement('div');
+  marker.id='tile-marker';ghost.id='tile-ghost';
+  marker.hidden=ghost.hidden=true;
+  document.body.append(marker,ghost);
+  let frame;
+  function locate(s){
+    const r=content.getBoundingClientRect();
+    if(s.x<r.left||s.x>r.right||s.y<r.top||s.y>r.bottom)return null;
+    const cols=[...s.board.children];
+    const col=cols.find(c=>s.x<=c.getBoundingClientRect().right+5)||cols.at(-1);
+    const tiles=[...col.children].filter(p=>p!==s.panel);
+    let index=tiles.findIndex(p=>{const b=p.getBoundingClientRect();return s.y<b.top+b.height/2});
+    if(index<0)index=tiles.length;
+    const bounds=col.getBoundingClientRect();
+    const y=tiles[index]?tiles[index].getBoundingClientRect().top-5:
+      tiles.length?tiles.at(-1).getBoundingClientRect().bottom+5:bounds.top+2;
+    return {col,index,bounds,y};
+  }
+  function preview(){
+    const s=tileDrag;
+    if(!s?.active)return;
+    if(!s.board.isConnected)return finish(false);
+    const r=content.getBoundingClientRect();
+    if(s.y<r.top+30)content.scrollTop-=7;
+    if(s.y>r.bottom-30)content.scrollTop+=7;
+    const hit=locate(s);
+    marker.hidden=!hit;
+    if(hit)Object.assign(marker.style,{top:Math.max(r.top,Math.min(hit.y,r.bottom-4))+'px',left:hit.bounds.left+'px',width:hit.bounds.width+'px'});
+    Object.assign(ghost.style,{top:Math.min(innerHeight-46,s.y+12)+'px',left:Math.min(innerWidth-ghost.offsetWidth-6,s.x+12)+'px'});
+    frame=requestAnimationFrame(preview);
+  }
+  function finish(commit){
+    const s=tileDrag;if(!s)return;
+    tileDrag=null;cancelAnimationFrame(frame);
+    const hit=commit&&s.active&&s.board.isConnected&&!busy&&!groupSearch?locate(s):null;
+    s.panel.classList.remove('moving-tile');s.board.classList.remove('placing');
+    ghost.hidden=marker.hidden=true;
+    if(s.handle.hasPointerCapture(s.id))s.handle.releasePointerCapture(s.id);
+    if(hit)saveTile(s.panel.dataset.group,hit.col,hit.index).catch(fail);
+    else if(s.board.isConnected)arrangeGroups(s.board);
+  }
+  content.addEventListener('pointerdown',e=>{
+    const handle=e.target.closest('.group-head');
+    if(!handle||e.target.closest('button')||e.button!==0||!e.isPrimary||groupSearch||busy||tileDrag)return;
+    hide();
+    tileDrag={handle,id:e.pointerId,panel:handle.closest('.group-panel'),board:handle.closest('.group-grid'),x:e.clientX,y:e.clientY};
+    handle.setPointerCapture(e.pointerId);
+  });
+  content.addEventListener('pointermove',e=>{
+    const s=tileDrag;if(!s||s.id!==e.pointerId)return;
+    if(!s.active){
+      if(Math.hypot(s.x-e.clientX,s.y-e.clientY)<5)return;
+      s.active=true;s.panel.classList.add('moving-tile');s.board.classList.add('placing');
+      ghost.textContent=s.panel.dataset.group;ghost.hidden=false;
+      frame=requestAnimationFrame(preview);
+    }
+    s.x=e.clientX;s.y=e.clientY;
+  });
+  content.addEventListener('pointerup',e=>{
+    if(tileDrag?.id!==e.pointerId)return;
+    tileDrag.x=e.clientX;tileDrag.y=e.clientY;finish(true);
+  });
+  for(const type of ['pointercancel','lostpointercapture'])content.addEventListener(type,e=>{
+    if(tileDrag?.id===e.pointerId)finish(false);
+  });
+  window.addEventListener('blur',()=>finish(false));
+  window.addEventListener('keydown',e=>{
+    if(tileDrag&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false)}
+  },true);
 }
