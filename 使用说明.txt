@@ -1,4 +1,4 @@
-览页 Lanyfolio v0.1.0　｜　Windows x64 使用手册
+览页 Lanyfolio v0.1.1　｜　Windows x64 使用手册
 
 【01　第一次使用 · 创建书签库】
 完整解压 Windows 压缩包，把「览页」文件夹放在准备长期使用的位置。运行 览页.exe。需要 Windows x64 和 Microsoft Edge WebView2 运行时，无需安装 Rust。请保留同目录的 WebView2Loader.dll（如有）和 extension 文件夹。
@@ -68,6 +68,7 @@
 览页检测 Windows 已注册的桌面浏览器，支持识别 Edge、Chrome 等浏览器的多个常规配置。未注册的便携版或自定义配置目录可能不会列出。安装新浏览器或增加配置后按 F5 重新检测。
 
 【09　安装 Chrome 或 Edge 扩展】
+商店安装版需要桌面端 v0.1.1 或更新版本。商店上架前可以使用随包的手动加载版，两种方式都需要先打开浏览器接入。每个浏览器配置只需启用一份「收藏到览页」，已通过商店安装的可跳过第②步。
 ① 固定程序目录并选择书签库。在「软件设置 → 浏览器助手 → 管理接入」点「开启浏览器接入」。这会为当前 Windows 用户登记 lanyfolio:// 链接和 Chrome、Edge 本机通信助手。
 ② 在地址栏打开 chrome://extensions 或 edge://extensions。启用开发人员模式，点「加载已解压的扩展程序」，选择 览页.exe 旁包含 manifest.json 的 extension 文件夹。每个需要使用的浏览器配置都要单独加载。
 ③ 打开普通网页，点「收藏到览页」扩展图标，再点「在览页中保存」。可尝试 Alt + Shift + L 调出弹窗。若浏览器询问是否打开览页，确认后在桌面端选择分类并保存。新标签页或设置页可手动粘贴 HTTP 或 HTTPS 网址。

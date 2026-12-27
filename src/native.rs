@@ -8,6 +8,7 @@ use winreg::{enums::HKEY_CURRENT_USER,RegKey};
 const ALLOWED_ORIGINS: &[&str] = &[
     "chrome-extension://adjcoflnifcdmkiifkdechjocdbchced/", // Bundled unpacked extension
     "chrome-extension://khjbkmaijhdlgjnofhbblefoalambfdi/", // Chrome Web Store
+    "chrome-extension://ppfjmhfkoipgkkgdebhandofhefliaol/", // Microsoft Edge Add-ons
 ];
 const HOST:&str="com.lanyfolio.desktop";
 
