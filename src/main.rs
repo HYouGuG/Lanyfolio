@@ -278,8 +278,10 @@ fn launch() -> Result<()> {
     })
 }
 fn main() {
-    if env::args_os().nth(1).is_some_and(|a|a==native::ORIGIN){
-        let _=native::serve();
+    if let Some(arg) = env::args_os().nth(1).filter(|a| a.as_encoded_bytes().starts_with(b"chrome-extension://")) {
+        if native::is_allowed_origin(&arg) {
+            let _ = native::serve();
+        }
         return;
     }
     if let Err(e) = launch() {

@@ -72,6 +72,7 @@ cargo test --release --locked online_icon -- --ignored
 - `src/` 为 Rust 桌面程序，负责文件、索引、查询、常用分组、浏览器选择、图标和本机通信。
 - `ui/` 为编译时嵌入的 HTML、CSS、JavaScript 和图标。修改后需重新编译。
 - `extension/` 为 Chrome 和 Edge 共用的 Manifest V3 扩展。更换扩展标识时要同时检查本机助手允许的来源。
+- `tools/package-extension.ps1` 生成单独的商店提交包。维护者请阅读[扩展打包和联调说明](tools/README.md)。
 - `tests/` 为 Node.js 测试。Rust 测试位于 `src/tests.rs` 和对应模块。请用模拟书签复现问题。
 - `使用说明.txt` 和 `更新日志.txt` 同时用于应用内帮助和发布包。以【章节标题】分段。
 

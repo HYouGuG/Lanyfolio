@@ -3,15 +3,23 @@ use std::{env,fs,path::PathBuf,io::{Read,Write},process::{Command,Stdio}};
 use serde_json::{Value,json};
 use winreg::{enums::HKEY_CURRENT_USER,RegKey};
 
-pub const ORIGIN:&str="chrome-extension://adjcoflnifcdmkiifkdechjocdbchced/";
+// Registration and the process entry point must use the same exact origins.
+// Add store origins only after verifying the assigned extension IDs.
+const ALLOWED_ORIGINS: &[&str] = &[
+    "chrome-extension://adjcoflnifcdmkiifkdechjocdbchced/", // Bundled unpacked extension
+];
 const HOST:&str="com.lanyfolio.desktop";
+
+pub fn is_allowed_origin(arg: &std::ffi::OsStr) -> bool {
+    ALLOWED_ORIGINS.iter().any(|origin| arg == std::ffi::OsStr::new(origin))
+}
 
 pub fn configure(enable:bool)->Result<()>{
     let hk=RegKey::predef(HKEY_CURRENT_USER);
     let manifest=appdir()?.join("native-host.json");
     if enable{
         let data=json!({"name":HOST,"description":"Lanyfolio","type":"stdio",
-            "path":env::current_exe()?,"allowed_origins":[ORIGIN]});
+            "path":env::current_exe()?,"allowed_origins":ALLOWED_ORIGINS});
         atomic(&manifest,&serde_json::to_vec(&data)?,true)?;
     }
     for browser in [r"Google\Chrome",r"Microsoft\Edge"]{
@@ -69,4 +77,33 @@ pub fn serve()->Result<()>{
     out.write_all(&bytes)?;
     out.flush()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn native_origins_are_exact_unique_extension_ids() {
+        assert!(!ALLOWED_ORIGINS.is_empty());
+        for (index, &origin) in ALLOWED_ORIGINS.iter().enumerate() {
+            let id = origin.strip_prefix("chrome-extension://").unwrap()
+                .strip_suffix('/').unwrap();
+            assert_eq!(id.len(), 32);
+            assert!(id.bytes().all(|c| matches!(c, b'a'..=b'p')));
+            assert!(!ALLOWED_ORIGINS[..index].contains(&origin));
+            assert!(is_allowed_origin(OsStr::new(origin)));
+            assert!(!is_allowed_origin(OsStr::new(&format!("{origin}popup.html"))));
+            assert!(!is_allowed_origin(OsStr::new(&format!("https://{id}/"))));
+        }
+    }
+
+    #[test]
+    fn native_host_rejects_unlisted_origins() {
+        for arg in ["chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/",
+                    "chrome-extension://*/", "lanyfolio://", ""] {
+            assert!(!is_allowed_origin(OsStr::new(arg)));
+        }
+    }
 }
