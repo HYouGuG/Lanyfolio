@@ -20,6 +20,7 @@ function browserImage(raw){
 async function readBrowsers(){
   const apps=await request('browsers');
   browserApps=apps.map(({name,icon,edge,badge},id)=>({id,name,edge,badge,src:browserImage(icon)}));
+  renderBrowserDock();
 }
 function browserPage(width,total,page){
   const space=width-10;
@@ -153,4 +154,67 @@ async function setupDisplay(){
       img.style.maxWidth=img.style.maxHeight=edge+'px';
     }
   },true);
+}
+
+function browserBadge(a){
+  const icon=a.src?'<img alt="" draggable="false" src="'+a.src+'">':h(a.name.slice(0,2));
+  return '<span class="browser-badge">'+icon+(a.badge?'<b>'+a.badge+'</b>':'')+'</span>';
+}
+function renderBrowserDock(){
+  const dock=$('#browserDock');
+  dock.hidden=view!=='groups'||!browserApps.length;
+  dock.innerHTML=browserApps.map(a=>'<button type="button" data-dock="'+a.id+'" title="'+h(a.name)+' · 拖入书签打开">'+browserBadge(a)+'</button>').join('');
+}
+function dockBrowser(el,row){
+  if(!row||!el)return;
+  const app=browserApps.find(a=>a.id===Number(el.dataset.dock));
+  if(app&&(app.edge||!row.item.url.startsWith('edge://')))return app;
+}
+function manageBrowsers(){
+  const draft=browserApps.slice();
+  modal('浏览器管理','<p>拖动或使用箭头排序。此顺序同时用于常用分组、悬停选择和右键菜单。</p><div id="browserOrder"></div>',
+    draft.length?'保存':'',async()=>{
+      await request('browserOrder',{ids:draft.map(a=>a.id)});
+      browserApps=draft;
+      renderBrowserDock();
+      $$('.launch').forEach(el=>el.remove());
+      closeDialog();toast('已保存浏览器顺序');
+    });
+  const list=$('#browserOrder');
+  if(!draft.length){list.textContent='未检测到浏览器。安装后按 F5 刷新。';return}
+  function draw(){
+    list.innerHTML=draft.map((a,i)=>'<div class="browser-row" draggable="true" data-rank="'+i+'"><span class="grip-dots"></span>'+
+      browserBadge(a)+'<span class="clip" title="'+h(a.name)+'">'+h(a.name)+'</span>'+
+      '<button type="button" class="icon" data-step="-1" title="上移" '+(!i?'disabled':'')+'>'+ico('up')+'</button>'+
+      '<button type="button" class="icon" data-step="1" title="下移" '+(i===draft.length-1?'disabled':'')+'>'+ico('lower')+'</button></div>').join('');
+  }
+  function move(from,to){
+    if(from===to||to<0||to>=draft.length)return;
+    draft.splice(to,0,draft.splice(from,1)[0]);
+    draw();list.children[to].scrollIntoView({block:'nearest'});
+  }
+  draw();
+  list.onclick=e=>{
+    const btn=e.target.closest('[data-step]');
+    if(btn)move(Number(btn.parentElement.dataset.rank),Number(btn.parentElement.dataset.rank)+Number(btn.dataset.step));
+  };
+  let from=null;
+  list.ondragstart=e=>{
+    const el=e.target.closest('[data-rank]');
+    if(!el)return;
+    from=Number(el.dataset.rank);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(from));
+  };
+  const clear=()=>list.querySelectorAll('.above,.below').forEach(el=>el.classList.remove('above','below'));
+  list.ondragover=e=>{
+    const el=e.target.closest('[data-rank]');
+    if(from===null||!el)return;
+    e.preventDefault();clear();
+    if(from!==Number(el.dataset.rank))el.classList.add(from<Number(el.dataset.rank)?'below':'above');
+  };
+  list.ondrop=e=>{
+    const el=e.target.closest('[data-rank]');
+    if(from===null||!el)return;
+    e.preventDefault();clear();move(from,Number(el.dataset.rank));from=null;
+  };
+  list.ondragend=()=>{clear();from=null};
 }

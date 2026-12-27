@@ -317,8 +317,10 @@ pub fn for_extension(root:&Path)->Result<Value>{
         let links:Vec<_>=g.members.iter().filter_map(|id|{
             let mark=by_id.get(id)?;
             let url=crate::files::normalize(&mark.url).ok()?;
-            Some(json!({"title":mark.title,"url":url}))
+            let mut link=json!({"title":mark.title,"url":url});
+            if g.tiles {link["tileSize"]=json!(g.sizes.get(id));}
+            Some(link)
         }).collect();
-        json!({"name":g.name,"links":links})
+        json!({"name":g.name,"tiles":g.tiles,"links":links})
     }).collect()))
 }

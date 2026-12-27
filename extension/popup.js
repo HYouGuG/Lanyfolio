@@ -68,6 +68,11 @@ function renderGroups(box,groups,icons={}){
     symbol.style.cssText=color(group.name);
     head.append(symbol,label('span','clip',group.name),label('small','',group.links.length));
     panel.append(head);
+    const links=group.tiles&&group.links.length?label('div','tile-matrix',''):panel;
+    if(links!==panel){
+      symbol.className='symbol tiled';
+      panel.append(links);
+    }
     for(const item of group.links){
       let url;
       try{url=web(item.url)}catch{continue}
@@ -84,9 +89,13 @@ function renderGroups(box,groups,icons={}){
       const info=label('span','linktext','');
       info.append(label('span','name',a.title));
       a.style.setProperty('--tone',symbol.style.color);
-      a.append(badge,info);
+      if(group.tiles){
+        a.className=['small','large','wide'].includes(item.tileSize)?item.tileSize:'medium';
+        a.setAttribute('aria-label',a.title);
+        a.append(badge);
+      }else a.append(badge,info);
       a.target='_blank';a.rel='noopener noreferrer';
-      panel.append(a);
+      links.append(a);
     }
     if(!group.links.length){
       const empty=document.createElement('small');

@@ -127,6 +127,7 @@ async function query(keep=false){
   rows=data.items;total=data.total;page=data.page;cachedIcons=data.icons||{};
   input.placeholder=grouped?'搜索常用分组或组内书签':'搜索标题、网址、标签或备注';
   $('#groupTools').hidden=!grouped;
+  $('#browserDock').hidden=!grouped||!browserApps.length;
   $('#multi').hidden=$('[data-act=sort]').hidden=$('.switch').hidden=grouped;
   $('#total').textContent=total.toLocaleString();
   $('#tagTitle').textContent=tag||'标签';
@@ -548,6 +549,7 @@ function settings(){
       button('import','导入 HTML')+button('export','导出 HTML'))}
     ${section('gear','显示设置',`<button class="domain-switch" role="switch" aria-checked="${highlightDomains}" data-act="highlightDomains">域名高亮<span></span></button> · 备份主题、侧栏和视图偏好`,
       button('importSettings','导入设置')+button('exportSettings','导出设置'))}
+    ${section('globe','浏览器管理','调整本机浏览器及用户配置的显示顺序。',button('manageBrowsers','调整排序','sort'))}
     ${section('puzzle','浏览器助手',registered?'已开启接入 · 可从扩展收藏网页、访问常用分组':'未开启接入 · 设置扩展或书签栏按钮',button('connect','管理接入','right'))}
     ${section('globe','网站图标','新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。',
       button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全'))}
@@ -607,6 +609,7 @@ async function action(e){
     return;
   }
   const d=el.dataset;
+  if(d.dock!==undefined)return toast('将组内书签拖到此图标即可打开');
   if(d.browser!==undefined)return openRow(row,Number(d.browser));
   if(d.flip)return browseChoices(article,Number(d.flip));
   if(d.act==='urlVisibility'){
@@ -654,6 +657,7 @@ async function action(e){
       break;
     case 'clear': input.value='';searchUI();page=0;input.focus();return query();
     case 'reset':input.value='';searchUI();return filter('');
+    case 'manageBrowsers':return manageBrowsers();
     case 'settings':return settings();
     case 'importSettings':case 'exportSettings':{
       const prefs=await request(d.act,{dark:darkMode});
@@ -754,7 +758,7 @@ document.addEventListener('dragstart',e=>{
     a.classList.add('dragging-member');
   }
   a.querySelector('.launch')?.remove();
-  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',row.key);
+  e.dataTransfer.effectAllowed=groupDrag?'linkMove':'move';e.dataTransfer.setData('text/plain',row.key);
 });
 function memberTarget(e){
   if(!groupDrag)return;
@@ -768,6 +772,10 @@ function memberTarget(e){
 document.addEventListener('dragover',e=>{
   if(!dragged.length)return;
   const el=e.target.closest('[data-folder]'),dest=memberTarget(e);
+  const dock=e.target.closest('[data-dock]');
+  if(dockBrowser(dock,groupDrag)){
+    e.preventDefault();e.dataTransfer.dropEffect='link';dock.classList.add('drop');return;
+  }
   if(el||dest)e.preventDefault();
   if(el)el.classList.add('drop');
   if(dest){
@@ -782,6 +790,14 @@ document.addEventListener('dragleave',e=>{
 });
 document.addEventListener('dragend',clearDrop);
 document.addEventListener('drop',e=>{
+  const browser=dockBrowser(e.target.closest('[data-dock]'),groupDrag);
+  if(browser){
+    e.preventDefault();
+    const row=groupDrag;
+    clearDrop();
+    openRow(row,browser.id).catch(fail);
+    return;
+  }
   const el=e.target.closest('[data-folder]'),dest=memberTarget(e);
   if(dest){
     e.preventDefault();

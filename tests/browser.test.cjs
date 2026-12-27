@@ -264,7 +264,7 @@ test('Native host matches the packaged extension identity',()=>{
   assert.ok(fs.readFileSync(path.join(__dirname,'../src/native.rs'),'utf8').includes('chrome-extension://'+id+'/'));
 });
 test('Group links preserve titles as text and open only web URLs in new tabs',()=>{
-  const element=()=>({style:{setProperty(){}},children:[],append(...x){this.children.push(...x)}});
+  const element=()=>({setAttribute(k,v){this[k]=v},style:{setProperty(){}},children:[],append(...x){this.children.push(...x)}});
   const box=element();
   const render=vm.runInNewContext(popup.slice(0,popup.indexOf("if($('#refresh')"))+'\nrenderGroups',
     {URL,document:{createElement:element,querySelector:element}});
@@ -275,6 +275,12 @@ test('Group links preserve titles as text and open only web URLs in new tabs',()
   assert.equal(link.children[1].children[0].textContent,'<test>');
   assert.equal(link.children[1].children.length,1);
   assert.equal(link.target,'_blank');
+  const tiles=element();
+  render(tiles,[{name:'q',tiles:true,links:[{url,title:'测试',tileSize:'wide'}]}]);
+  const tile=tiles.children[0].children[1].children[0];
+  assert.equal(tile.className,'wide');
+  assert.equal(tile.children.length,1);
+  assert.equal(tile['aria-label'],'测试');
 });
 
 test('Folder drops distinguish sibling insertion, nesting and return to root',()=>{
@@ -381,4 +387,13 @@ test('Tile groups render icons with accessible titles, independent sizes and no 
   assert.doesNotMatch(html,/class="site|class="info|https:/);
   assert.equal((html.match(/data-index=/g)||[]).length,4);
   assert.doesNotMatch(groupPanel({...group,tiles:false}),/tile-matrix/);
+});
+
+test('Browser drops use the original profile id and honor Edge-only links',()=>{
+  const lookup=vm.runInNewContext(display+'\nbrowserApps=[{id:2,edge:false},{id:0,edge:true}];dockBrowser');
+  const edge={item:{url:'edge://newtab'}},normal={item:{url}};
+  assert.equal(lookup({dataset:{dock:'2'}},normal).id,2);
+  assert.equal(lookup({dataset:{dock:'2'}},edge),undefined);
+  assert.equal(lookup({dataset:{dock:'0'}},edge).id,0);
+  assert.equal(lookup({dataset:{dock:'0'}},null),undefined);
 });

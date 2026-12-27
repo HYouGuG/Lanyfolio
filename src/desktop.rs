@@ -134,7 +134,17 @@ impl App {
         match op {
             "browsers" => {
                 self.browsers=crate::browsers::installed();
+                if let Some(order)=fs::read(self.appearance.with_file_name("browser-order.json")).ok()
+                    .and_then(|data|serde_json::from_slice::<Vec<String>>(&data).ok()){
+                    crate::browsers::restore_order(&mut self.browsers,&order);
+                }
                 return Ok(Value::Array(self.browsers.iter().map(|b|b.display()).collect()));
+            }
+            "browserOrder" => {
+                let ids:Vec<usize>=serde_json::from_value(req["ids"].clone())?;
+                let order=crate::browsers::ordered_keys(&self.browsers,&ids)?;
+                atomic(&self.appearance.with_file_name("browser-order.json"),&serde_json::to_vec(&order)?,true)?;
+                return Ok(Value::Null);
             }
             "exportSettings" => {
                 let Some(path)=FileDialog::new().set_title("导出显示设置").add_filter("JSON",&["json"])

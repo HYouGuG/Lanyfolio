@@ -110,7 +110,23 @@ pub fn installed() -> Vec<Browser> {
     list
 }
 
+pub fn restore_order(apps:&mut [Browser], order:&[String]) {
+    let ranks:std::collections::HashMap<_,_>=order.iter().enumerate().map(|(i,k)|(k,i)).collect();
+    apps.sort_by_cached_key(|b|ranks.get(&b.order_key()).copied().unwrap_or(usize::MAX));
+}
+
+pub fn ordered_keys(apps:&[Browser], ids:&[usize])->Result<Vec<String>> {
+    if ids.len()!=apps.len() || ids.iter().any(|&id|id>=apps.len())
+        || ids.iter().collect::<HashSet<_>>().len()!=apps.len(){
+        return Err("浏览器列表已变化，请刷新后重试".into())
+    }
+    Ok(ids.iter().map(|&i|apps[i].order_key()).collect())
+}
+
 impl Browser {
+    fn order_key(&self)->String {
+        format!("{}|{}",self.exe.to_string_lossy().to_lowercase(),self.profile.as_deref().unwrap_or(""))
+    }
     fn edge(&self)->bool {
         self.exe.file_name().is_some_and(|n|n.eq_ignore_ascii_case("msedge.exe"))
     }
@@ -145,4 +161,17 @@ fn browser_commands_are_paths_without_arguments(){
         PathBuf::from(r"C:\Program Files\Browser\app.exe"));
     assert!(executable("unknown.exe").is_none());
     assert!(executable(r"\\remote\app.exe").is_none());
+}
+
+#[test]
+fn browser_order_survives_profile_rename_and_new_installations(){
+    let app=|name:&str,dir:&str|Browser{exe:"Edge.exe".into(),profile:Some(dir.into()),name:name.into(),icon:String::new(),badge:0};
+    let mut apps=vec![app("A","Default"),app("B","Profile 1")];
+    assert!(ordered_keys(&apps,&[0,0]).is_err());
+    assert!(ordered_keys(&apps,&[1,2]).is_err());
+    let order=ordered_keys(&apps,&[1,0]).unwrap();
+    apps[1].name="renamed".into();
+    apps.insert(0,app("new","Profile 2"));
+    restore_order(&mut apps,&order);
+    assert_eq!(apps.iter().map(|b|b.name.as_str()).collect::<Vec<_>>(),["renamed","A","new"]);
 }

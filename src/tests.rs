@@ -773,6 +773,9 @@ fn tile_sizes_follow_members_and_stay_local_to_each_group() {
     for tiles in [false,true] {
         lib.change_group(&json!({"action":"rename","group":"one","name":"one","tiles":tiles})).unwrap();
         let data=dir.lib().query(&json!({"view":"groups"}));
+        let ext=crate::groups::for_extension(&dir.0).unwrap();
+        assert_eq!(ext[0]["tiles"],tiles);
+        if tiles {assert_eq!(ext[0]["links"][0]["tileSize"],"wide");}
         assert_eq!(data["groups"][0]["tiles"],tiles);
         assert_eq!(data["items"][0]["tileSize"],"wide");
         assert!(data["items"][1]["tileSize"].is_null());
