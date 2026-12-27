@@ -3,6 +3,7 @@ const $ = s=>document.querySelector(s);
 const $$ = s=>[...document.querySelectorAll(s)];
 const h = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
+ eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',eyeOff:'M3 3l18 18M9 5Q16 3 22 12L19 16M6 7L2 12Q8 22 17 18M10 10a3 3 0 0 0 4 4',
  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5 19 5',
  folderOpen:'M3 17V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 19l3-9h16l-3 9a2 2 0 0 1-2 1H5a2 2 0 0 1-2-1Z',
  fold:'M6 4l6 5 6-5M6 20l6-5 6 5',
@@ -281,7 +282,7 @@ function card({key,folder:dir,domain,item:m,iconHost},i){
   const time=sort==='last'?m.last:trash?Number(key.split('/')[2]):m.added;
   const pills=m.tags.slice(0,3).map(t=>`<button class="pill" style="${color(t)}" data-tag="${h(t)}" title="${h(t)}"><span>${h(t)}</span></button>`).join('');
   return `${header}
-    <div class="meta">${pills}${m.tags.length>3?`<span class="hint">+${m.tags.length-3}</span>`:''}${!pills?`<span class="note clip">${m.note?h(m.note):mode==='list'?(m.visits?'访问 '+m.visits+' 次':'尚未访问'):highlightDomain(m.url,domain)}</span>`:''}</div>
+    <div class="meta"${!pills&&!m.note&&mode!=='list'?' data-url-only':''}>${pills}${m.tags.length>3?`<span class="hint">+${m.tags.length-3}</span>`:''}${!pills?`<span class="note clip">${m.note?h(m.note):mode==='list'?(m.visits?'访问 '+m.visits+' 次':'尚未访问'):highlightDomain(m.url,domain)}</span>`:''}</div>
     <div class="card-bottom">${ico(dir?'folder':'inbox')}<span class="clip" >${h(folderLabel||'未分类')}</span>
     <time >${sort==='popular'?m.visits+' 次':shortDate(time)}</time>
     </div></article>`;
@@ -545,7 +546,7 @@ function settings(){
       button('root','打开','open')+button('choose','切换','folder'))}
     ${section('import','浏览器书签','支持 Chrome、Edge 和 Firefox 的 HTML 文件。导入时跳过重复网址，导出不含回收站。',
       button('import','导入 HTML')+button('export','导出 HTML'))}
-    ${section('gear','显示设置','备份主题、侧栏宽度和视图布局，不含书签和浏览器权限。',
+    ${section('gear','显示设置',`<button class="domain-switch" role="switch" aria-checked="${highlightDomains}" data-act="highlightDomains">域名高亮<span></span></button> · 备份主题、侧栏和视图偏好`,
       button('importSettings','导入设置')+button('exportSettings','导出设置'))}
     ${section('puzzle','浏览器助手',registered?'已开启接入 · 可从扩展收藏网页、访问常用分组':'未开启接入 · 设置扩展或书签栏按钮',button('connect','管理接入','right'))}
     ${section('globe','网站图标','新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。',
@@ -608,6 +609,14 @@ async function action(e){
   const d=el.dataset;
   if(d.browser!==undefined)return openRow(row,Number(d.browser));
   if(d.flip)return browseChoices(article,Number(d.flip));
+  if(d.act==='urlVisibility'){
+    hideUrls=!hideUrls;setAppearance();return saveAppearance();
+  }
+  if(d.act==='highlightDomains'){
+    highlightDomains=!highlightDomains;
+    el.setAttribute('aria-checked',String(highlightDomains));
+    setAppearance();return saveAppearance();
+  }
   if(d.act==='theme')return toggleTheme();
   if(d.groupAct)return groupAction(el);
   if(d.menu!==undefined){hide();return menuActions[d.menu][2]()}
@@ -650,7 +659,7 @@ async function action(e){
       const prefs=await request(d.act,{dark:darkMode});
       if(!prefs)return;
       if(d.act==='importSettings'){
-        darkMode=prefs.dark;setAppearance();sizePanel(prefs.width);await reload();
+        applyAppearance(prefs);await reload();
       }
       closeDialog();return toast(d.act==='importSettings'?'已导入显示设置':'已导出显示设置');
     }

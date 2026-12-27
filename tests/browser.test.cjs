@@ -331,3 +331,41 @@ test('Marquee intersects partial cards but ignores adjacent edges',()=>{
   assert.equal(hit(box,{left:130,right:260,top:50,bottom:90}),false);
   assert.equal(hit(box,{left:5,right:60,top:5,bottom:29}),false);
 });
+
+test('URL visibility and domain emphasis persist independently with legacy defaults',()=>{
+  const classes=new Set(),controls={};
+  const state={
+    document:{documentElement:{classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}},
+    $:id=>controls[id]??={setAttribute(k,v){this[k]=v}},
+    ico:k=>k, request:(op,prefs)=>prefs, busy:false, hide:()=>{}
+  };
+  const action=app.slice(app.indexOf('async function action(e)'),app.indexOf("  if(d.act==='theme')"))+'}';
+  const api=vm.runInNewContext(display+'\n'+action+'\nsizePanel=w=>panelWidth=w;({applyAppearance,saveAppearance,action})',state);
+  const press=act=>api.action({target:{closest:s=>s==='button'?{dataset:{act},setAttribute(){}}:null}});
+  api.applyAppearance({dark:true,width:245});
+  assert.ok(classes.has('highlight-domains'));
+  assert.ok(!classes.has('hide-urls'));
+  press('urlVisibility');
+  assert.equal(controls['#urlVisibility'].title,'显示网址');
+  assert.equal(api.saveAppearance().highlightDomains,true);
+  press('highlightDomains');
+  const saved=api.saveAppearance();
+  assert.equal(saved.highlightDomains,false);
+  assert.equal(saved.hideUrls,true);
+  api.applyAppearance(saved);
+  press('urlVisibility');
+  assert.ok(!classes.has('hide-urls')&&!classes.has('highlight-domains'));
+  assert.equal(api.saveAppearance().width,245);
+});
+test('Only fallback URL metadata hides, preserving tags, notes and visit counts',()=>{
+  const {row,state,card}=bookmarkHarness();
+  state.mode='grid';
+  assert.doesNotMatch(card(row,0),/data-url-only/);
+  row.item.tags=[];
+  assert.match(card(row,0),/data-url-only/);
+  row.item.note='memo';
+  assert.doesNotMatch(card(row,0),/data-url-only/);
+  row.item.note='';
+  state.mode='list';
+  assert.doesNotMatch(card(row,0),/data-url-only/);
+});

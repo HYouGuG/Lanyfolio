@@ -1,4 +1,5 @@
 'use strict';
+let hideUrls=false,highlightDomains=true;
 let browserApps=[],darkMode=false,panelWidth=0;
 function browserImage(raw){
   if(!raw)return '';
@@ -50,6 +51,12 @@ function browseChoices(card,page=0){
     (pages>1?arrow(1,'right','下一组浏览器'):'');
 }
 function setAppearance(){
+  document.documentElement.classList.toggle('hide-urls',hideUrls);
+  document.documentElement.classList.toggle('highlight-domains',highlightDomains);
+  const visibility=$('#urlVisibility');
+  visibility.innerHTML=ico(hideUrls?'eyeOff':'eye');
+  visibility.title=hideUrls?'显示网址':'隐藏网址';
+  visibility.setAttribute('aria-pressed',String(hideUrls));
   document.documentElement.classList.toggle('dark',darkMode);
   const btn=$('#theme');
   btn.innerHTML=ico(darkMode?'sun':'moon');
@@ -57,7 +64,7 @@ function setAppearance(){
   btn.setAttribute('aria-pressed',String(darkMode));
 }
 function saveAppearance(){
-  return request('appearance',{dark:darkMode,width:panelWidth});
+  return request('appearance',{dark:darkMode,width:panelWidth,hideUrls,highlightDomains});
 }
 function toggleTheme(){
   darkMode=!darkMode;setAppearance();return saveAppearance();
@@ -103,11 +110,16 @@ function setupWindow(){
     window.addEventListener('mouseup',clear);
   });
 }
+function applyAppearance(prefs){
+  hideUrls=prefs.hideUrls===true;
+  highlightDomains=prefs.highlightDomains!==false;
+  darkMode=prefs.dark??matchMedia('(prefers-color-scheme: dark)').matches;
+  setAppearance();sizePanel(prefs.width);
+}
 async function setupDisplay(){
   setupWindow();
   const prefs=await request('appearance');
-  darkMode=prefs.dark??matchMedia('(prefers-color-scheme: dark)').matches;
-  setAppearance();sizePanel(prefs.width);
+  applyAppearance(prefs);
   const divider=$('#divider');
   divider.onpointerdown=e=>{
     if(e.button!==0)return;

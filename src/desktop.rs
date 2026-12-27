@@ -143,7 +143,8 @@ impl App {
                 let prefs=self.dispatch(&json!({"op":"appearance"}))?;
                 let mode=view_mode(&fs::read_to_string(&self.view).unwrap_or_default());
                 let data=json!({"format":"lanyfolio-settings-1","width":prefs["width"].as_u64().unwrap_or(0),
-                    "dark":req["dark"]==true,"mode":mode});
+                    "dark":req["dark"]==true,"mode":mode,
+                    "hideUrls":prefs["hideUrls"]==true,"highlightDomains":prefs["highlightDomains"]!=false});
                 atomic(&path,&serde_json::to_vec_pretty(&data)?,true)?;
                 return Ok(json!(true));
             }
@@ -155,14 +156,17 @@ impl App {
                 let mode=text(&prefs,"mode");
                 if prefs["format"]!="lanyfolio-settings-1" || !prefs["dark"].is_boolean()
                     || !prefs["width"].as_u64().is_some_and(|n|n==0||(205..=520).contains(&n))
+                    || ["hideUrls","highlightDomains"].iter().any(|k|prefs.get(*k).is_some_and(|v|!v.is_boolean()))
                     || view_mode(mode)!=mode {return Err("无法识别显示设置".into())}
-                self.dispatch(&json!({"op":"appearance","width":prefs["width"],"dark":prefs["dark"]}))?;
+                self.dispatch(&json!({"op":"appearance","width":prefs["width"],"dark":prefs["dark"],
+                    "hideUrls":prefs["hideUrls"],"highlightDomains":prefs["highlightDomains"]}))?;
                 atomic(&self.view,mode.as_bytes(),true)?;
                 return Ok(prefs);
             }
             "appearance" => {
                 if let Some(width)=req["width"].as_u64(){
-                    let prefs=json!({"width":width.min(520),"dark":req["dark"]==true});
+                    let prefs=json!({"width":width.min(520),"dark":req["dark"]==true,
+                        "hideUrls":req["hideUrls"]==true,"highlightDomains":req["highlightDomains"]!=false});
                     atomic(&self.appearance,&serde_json::to_vec(&prefs)?,true)?;
                     return Ok(prefs);
                 }
