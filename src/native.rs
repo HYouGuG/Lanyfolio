@@ -7,6 +7,7 @@ use winreg::{enums::HKEY_CURRENT_USER,RegKey};
 // Add store origins only after verifying the assigned extension IDs.
 const ALLOWED_ORIGINS: &[&str] = &[
     "chrome-extension://adjcoflnifcdmkiifkdechjocdbchced/", // Bundled unpacked extension
+    "chrome-extension://khjbkmaijhdlgjnofhbblefoalambfdi/", // Chrome Web Store
 ];
 const HOST:&str="com.lanyfolio.desktop";
 
