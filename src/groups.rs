@@ -19,6 +19,10 @@ struct Source {
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Group {
+    #[serde(default)]
+    tiles: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sizes: BTreeMap<u64, String>,
     name: String,
     #[serde(default)]
     column: Option<usize>,
@@ -105,6 +109,7 @@ impl Groups {
             // Pending shortcuts and trash remain in by_id. Only truly
             // orphaned references and repeated entries are discarded.
             g.members.retain(|id|seen.insert(*id) && by_id.contains_key(id));
+            g.sizes.retain(|id,_|seen.contains(id) && by_id.contains_key(id));
             g.sources=g.members.iter().map(|id|{
                 let (path,url)=by_id[id];
                 (*id,Source{path:path.to_owned(),url:url.clone()})
@@ -160,11 +165,12 @@ impl Library {
             {
                 for (key, mark) in members.iter().skip(page * SIZE).take(SIZE) {
                     items.push(json!({"key":key, "folder":parent(key), "domain":mark.domain,
+                        "tileSize":mark.quick_id.and_then(|id|group.sizes.get(&id)),
                         "item":mark, "group":group.name}));
                 }
             }
             total += members.len();
-            sections.push(json!({"name":group.name, "index":index, "column":group.column,
+            sections.push(json!({"name":group.name, "index":index, "column":group.column, "tiles":group.tiles,
                 "page":page, "size":SIZE, "count":members.len(), "start":start, "end":items.len()}));
         }
         json!({"groups":sections, "items":items, "total":total, "page":0, "size":SIZE})
@@ -226,9 +232,11 @@ impl Library {
                 return Err("已有同名常用分组".into());
             }
             if action == "create" {
-                groups.push(Group { name: new, column: None, members: Vec::new(), sources: BTreeMap::new() });
+                groups.push(Group { tiles:req["tiles"]==true, sizes:BTreeMap::new(), name: new, column: None, members: Vec::new(), sources: BTreeMap::new() });
             } else {
-                groups[pos.ok_or("分组不存在")?].name = new;
+                let group=&mut groups[pos.ok_or("分组不存在")?];
+                group.name = new;
+                if let Some(tiles)=req["tiles"].as_bool(){group.tiles=tiles;}
             }
         }
         match action {
@@ -259,6 +267,16 @@ impl Library {
                 }
                 if !available.is_empty(){return Err("分组布局不完整，请刷新".into())}
             }
+            "resize" => {
+                let group=&mut groups[pos.ok_or("分组不存在")?];
+                let id=self.items.get(text(req,"key")).and_then(|m|m.quick_id)
+                    .filter(|id|group.tiles && group.members.contains(id)).ok_or("找不到该磁贴")?;
+                match text(req,"size") {
+                    "medium" => {group.sizes.remove(&id);}
+                    size @ ("small"|"wide"|"large") => {group.sizes.insert(id,size.to_owned());}
+                    _ => return Err("无效的磁贴大小".into()),
+                }
+            }
             "detach" | "first" | "reorder" => {
                 let group = &mut groups[pos.ok_or("分组不存在")?];
                 let members = &mut group.members;
@@ -274,7 +292,7 @@ impl Library {
                         let at=members.iter().position(|v|*v==target).ok_or("请在同一个分组内排序")?;
                         members.insert(at+usize::from(req["after"]==true),id);
                     }
-                    _ => {group.sources.remove(&id);}
+                    _ => {group.sources.remove(&id);group.sizes.remove(&id);}
                 }
             }
             _ => return Err("无效的分组操作".into()),

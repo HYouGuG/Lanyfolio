@@ -527,7 +527,7 @@ function more(row,anchor){
   if(view!=='trash')common.unshift(['加入常用分组…','bolt',()=>assignGroup(k)]);
   if(view!=='trash'&&browserApps.length)common.unshift(['选择浏览器…','globe',()=>popup(browserApps.filter(a=>!m.url.startsWith('edge://')||a.edge).map(a=>[a.name,'globe',()=>openRow(row,a.id)]),anchor)]);
   if(row.group)return popup([
-    ['打开网页','open',()=>openRow(row)],['置于组顶','up',()=>groupItem('first',row)],
+    ['打开网页','open',()=>openRow(row)],...tileMenu(row,anchor),['置于组顶','up',()=>groupItem('first',row)],
     ['编辑书签','edit',()=>editor(row)],...common,
     ['从本组移出','x',()=>groupItem('detach',row),'danger']
   ],anchor);
@@ -763,7 +763,7 @@ function memberTarget(e){
   const row=rows[tile.dataset.index];
   if(row.group!==groupDrag.group||row.key===groupDrag.key)return;
   const r=tile.getBoundingClientRect();
-  return {tile,after:e.clientY>=r.top+r.height/2,key:row.key};
+  return {tile,after:tile.matches('.bookmark-tile')?e.clientX>=r.left+r.width/2:e.clientY>=r.top+r.height/2,key:row.key};
 }
 document.addEventListener('dragover',e=>{
   if(!dragged.length)return;

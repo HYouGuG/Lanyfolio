@@ -369,3 +369,16 @@ test('Only fallback URL metadata hides, preserving tags, notes and visit counts'
   state.mode='list';
   assert.doesNotMatch(card(row,0),/data-url-only/);
 });
+
+test('Tile groups render icons with accessible titles, independent sizes and no URL text',()=>{
+  const {row,state,groupPanel}=bookmarkHarness();
+  state.view='groups';
+  const group={name:'工作',tiles:true,count:4,size:30,start:0,end:4,page:0,index:0};
+  state.rows=['small',null,'wide','large'].map(tileSize=>({...row,tileSize}));
+  const html=groupPanel(group);
+  for(const size of ['small','medium','wide','large'])assert.ok(html.includes('tile-'+size));
+  assert.match(html,/aria-label="A &lt;示例&gt;"/);
+  assert.doesNotMatch(html,/class="site|class="info|https:/);
+  assert.equal((html.match(/data-index=/g)||[]).length,4);
+  assert.doesNotMatch(groupPanel({...group,tiles:false}),/tile-matrix/);
+});

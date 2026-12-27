@@ -29,7 +29,7 @@ function browserPage(width,total,page){
   return {start,end:start+size,pages};
 }
 function browseChoices(card,page=0){
-  if(!card||multi||view==='trash'||dragged.length||dialog.open||!menu.hidden)return;
+  if(!card||card.matches('.bookmark-tile')||multi||view==='trash'||dragged.length||dialog.open||!menu.hidden)return;
   const row=rows[card.dataset.index];
   if(!row)return;
   const apps=row.item.url.startsWith('edge://')?browserApps.filter(a=>a.edge):browserApps;

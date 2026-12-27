@@ -488,3 +488,26 @@ dialog:has(.prefs) .dialog-body{padding:0 20px 12px}
 #tile-marker,#tile-ghost{position:fixed;pointer-events:none;z-index:100}
 #tile-marker{height:4px;border-radius:3px;background:var(--green)}
 #tile-ghost{padding:9px 15px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--paper);color:var(--ink);font-weight:600;box-shadow:var(--shadow);border-radius:10px;border:1px solid var(--green)}
+
+/* Six square units per row, measured inside the group's own scrollbar. */
+.form label.group-type{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.form .group-type select{width:auto;min-width:145px;height:34px;padding-block:4px}
+.group-list:has(.tile-matrix){container-type:inline-size;padding:5px}
+.tile-matrix{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;grid-auto-rows:calc((100cqi - 20px)/6);grid-auto-flow:row dense}
+.group-list .tile-matrix .card.bookmark-tile{
+  --unit:2;--edge:40px;--accent:var(--folder-tone,var(--green));
+  display:grid;place-items:center;grid-column:span var(--unit);grid-row:span var(--unit);
+  height:auto;min-height:0;margin:0;padding:0;overflow:hidden;border-radius:6px;
+  background:color-mix(in srgb,var(--accent) 17%,var(--paper));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent);
+  transition:background .14s,box-shadow .14s;
+}
+.group-list .tile-matrix .card.tile-small{--unit:1;--edge:26px}
+.group-list .tile-matrix .card.tile-wide{grid-column:span 4}
+.group-list .tile-matrix .card.tile-large{--unit:4;--edge:58px}
+.group-list .tile-matrix .card .logo{width:var(--edge);height:var(--edge);border-radius:24%;border:0;background:transparent;color:var(--accent)}
+.group-list .tile-matrix .card .logo:has(img){background:#f9fbfa}
+.tile-matrix .logo :is(img,.ic){width:75%;height:75%;object-fit:contain}
+.group-list .tile-matrix .card.bookmark-tile:is(:hover,:focus-visible){background:color-mix(in srgb,var(--accent) 27%,var(--paper));box-shadow:inset 0 0 0 2px var(--accent)}
+.group-list .tile-matrix .card:is(.insert-before,.insert-after)::after{inset:2px auto 2px 0;width:3px;height:auto}
+.group-list .tile-matrix .card.insert-after::after{left:auto;right:0}

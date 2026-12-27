@@ -757,3 +757,27 @@ fn group_layout_survives_reopen_rename_and_legacy_collapsed_state(){
     assert_eq!(page["groups"][1]["column"],1);
     assert_eq!(page["total"],3);
 }
+
+#[test]
+fn tile_sizes_follow_members_and_stay_local_to_each_group() {
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let key=lib.save("","",sample(),true).unwrap();
+    for name in ["one","two"] {
+        lib.change_group(&json!({"action":"create","name":name,"keys":[key],"tiles":true})).unwrap();
+    }
+    for size in ["small","medium","large","wide"] {
+        lib.change_group(&json!({"action":"resize","group":"one","key":key,"size":size})).unwrap();
+    }
+    assert!(lib.change_group(&json!({"action":"resize","group":"one","key":key,"size":"huge"})).is_err());
+    for tiles in [false,true] {
+        lib.change_group(&json!({"action":"rename","group":"one","name":"one","tiles":tiles})).unwrap();
+        let data=dir.lib().query(&json!({"view":"groups"}));
+        assert_eq!(data["groups"][0]["tiles"],tiles);
+        assert_eq!(data["items"][0]["tileSize"],"wide");
+        assert!(data["items"][1]["tileSize"].is_null());
+    }
+    lib.change_group(&json!({"action":"detach","group":"one","key":key})).unwrap();
+    lib.change_group(&json!({"action":"add","group":"one","keys":[key]})).unwrap();
+    assert!(lib.query(&json!({"view":"groups"}))["items"][0]["tileSize"].is_null());
+}

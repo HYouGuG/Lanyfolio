@@ -14,28 +14,42 @@ function groupQuery(){
 function groupOptions(current){
   return lib.groups.map(name=>`<option value="${h(name)}" ${name===current?'selected':''}>${h(name)}</option>`).join('');
 }
-function groupField(name=''){
-  return `<label>分组名称<input name="name" value="${h(name)}" maxlength="48" required autocomplete="off" placeholder="例如，每日必看、工作台、设计灵感"></label>`;
+const tileSizes=new Map([['small','小 · 1×1'],['medium','中 · 2×2'],['wide','宽 · 4×2'],['large','大 · 4×4']]);
+function tileMenu(row,anchor){
+  if(!sections.some(g=>g.name===row.group&&g.tiles))return [];
+  return [['调整磁贴大小','grid',()=>popup([...tileSizes].map(([size,label])=>[
+    label,size===(row.tileSize||'medium')?'check':'grid',
+    ()=>changeGroup('resize',{group:row.group,key:row.key,size})
+  ]),anchor)]];
+}
+function bookmarkTile(row,i){
+  const size=tileSizes.has(row.tileSize)?row.tileSize:'medium';
+  const label=h(row.item.title||'未命名书签');
+  return `<article tabindex="0" role="button" aria-label="${label}" title="${label}" class="card bookmark-tile tile-${size}" data-index="${i}" draggable="true"${folderStyle(row.folder)}>${iconTile(row.iconHost)}</article>`;
+}
+function groupField(name='',tiles=false){
+  return `<label>分组名称<input name="name" value="${h(name)}" maxlength="48" required autocomplete="off" placeholder="例如，每日必看、工作台、设计灵感"></label>
+    <label class="group-type">分组类型<select name="type"><option value="list">列表</option><option value="tiles" ${tiles?'selected':''}>磁贴 · 仅图标</option></select></label>`;
 }
 function groupPanel(g){
   const pages=Math.ceil(g.count/g.size);
   const paging=pages>1?`<div class="group-pages">
     <button title="上一页" data-group-act="prev" ${g.page?'':'disabled'}>${ico('left')}</button>${g.page+1} / ${pages}
     <button title="下一页" data-group-act="next" ${g.page+1<pages?'':'disabled'}>${ico('right')}</button></div>`:'';
-  const members=rows.slice(g.start,g.end).map((row,i)=>card(row,g.start+i)).join('');
+  const members=rows.slice(g.start,g.end).map((row,i)=>(g.tiles?bookmarkTile:card)(row,g.start+i)).join('');
   const prompt=`<button class="group-prompt" data-group-act="pick">${ico('plus')}从书签库添加</button>`;
   return `<section class="group-panel" data-group="${h(g.name)}">
     <div class="group-head">
       <div class="group-handle" title="${groupSearch?'清空搜索后可拖动分组':'拖动分组到其他位置'}">
         <span class="grip-dots" aria-hidden="true"></span>
-        <span class="group-symbol" style="${color(g.name)}">${ico('layers')}</span>
+        <span class="group-symbol" style="${color(g.name)}">${ico(g.tiles?'grid':'layers')}</span>
         <span class="clip">${h(g.name)}</span><span class="group-count">${g.count}</span>
       </div>
       <button class="icon" data-group-act="pick" title="添加已有书签">${ico('plus')}</button>
       <button class="icon" data-group-act="menu" title="管理分组">${ico('dots')}</button>
     </div>
     <div id="members-${g.index}">
-      <div class="group-list compact">${members||prompt}</div>${paging}
+      <div class="group-list compact">${members&&g.tiles?'<div class="tile-matrix">'+members+'</div>':members||prompt}</div>${paging}
     </div>
   </section>`;
 }
@@ -101,7 +115,7 @@ function groupMenu(name,anchor){
   const items=[
     ['添加已有书签','plus',()=>pickBookmarks(name)],
     ['新建书签到本组','book',()=>editor(null,null,name)],
-    ['重命名分组','edit',()=>renameGroup(name)]
+    ['编辑分组','edit',()=>renameGroup(name)]
   ];
   if(!groupSearch){
     const col=$$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
@@ -114,8 +128,8 @@ function groupMenu(name,anchor){
   popup(items,anchor);
 }
 function renameGroup(group){
-  modal('重命名常用分组',`<div class="form">${groupField(group)}</div>`,'保存',f=>
-    changeGroup('rename',{group,name:f.get('name').trim()}));
+  modal('编辑常用分组',`<div class="form">${groupField(group,sections.find(g=>g.name===group)?.tiles)}</div>`,'保存',f=>
+    changeGroup('rename',{group,tiles:f.get('type')==='tiles',name:f.get('name').trim()}));
 }
 async function groupAction(el){
   const action=el.dataset.groupAct;
@@ -141,12 +155,13 @@ function assignGroup(keys){
     `<p>已选 ${keys.length} 条书签，加入分组后仍保留原分类。</p><div class="form">${select}${groupField()}</div>`,
     '加入分组',f=>{
       const group=f.get('group');
-      return group?changeGroup('add',{group,keys}):changeGroup('create',{name:f.get('name').trim(),keys});
+      return group?changeGroup('add',{group,keys}):changeGroup('create',{tiles:f.get('type')==='tiles',name:f.get('name').trim(),keys});
     });
   if(existing){
     const select=$('#dialog select'),name=$('#dialog [name=name]');
     select.onchange=()=>{
       name.disabled=name.parentElement.hidden=!!select.value;
+      $('#dialog .group-type').hidden=!!select.value;
       if(!select.value)name.focus();
     };
     select.onchange();
@@ -169,7 +184,7 @@ function pickBookmarks(group=''){
   modal(creating?'新建常用分组':'添加到「'+group+'」',fields,creating?'创建分组':'添加书签',f=>{
     const keys=[...chosen];
     if(!creating&&!keys.length)throw Error('请选择要添加的书签');
-    return creating?changeGroup('create',{name:f.get('name').trim(),keys}):changeGroup('add',{group,keys});
+    return creating?changeGroup('create',{tiles:f.get('type')==='tiles',name:f.get('name').trim(),keys}):changeGroup('add',{group,keys});
   });
   const search=$('#pickSearch'),results=$('#pickResults'),prev=$('#pickPrev'),next=$('#pickNext');
   let current=0,serial=0,timer;
