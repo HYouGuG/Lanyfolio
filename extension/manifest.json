@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "version": "0.0.12",
-  "version_name": "0.0.12 测试版",
+  "version": "0.0.13",
+  "version_name": "0.0.13 测试版",
   "name": "收藏到览页",
   "description": "把当前网页的标题和网址交给本机的览页桌面程序，确认后保存为 .url 文件。",
   "permissions": [

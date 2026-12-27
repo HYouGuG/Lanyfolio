@@ -24,8 +24,9 @@ function tileMenu(row,anchor){
 }
 function bookmarkTile(row,i){
   const size=tileSizes.has(row.tileSize)?row.tileSize:'medium';
+  const cell=Number.isInteger(row.cell)?' data-cell="'+row.cell+'"':'';
   const label=h(row.item.title||'未命名书签');
-  return `<article tabindex="0" role="button" aria-label="${label}" title="${label}" class="card bookmark-tile tile-${size}" data-index="${i}" draggable="true"${folderStyle(row.folder)}>${iconTile(row.iconHost)}</article>`;
+  return `<article tabindex="0" role="button" aria-label="${label}" title="${label}" class="card bookmark-tile tile-${size}" data-index="${i}" draggable="true"${cell}${folderStyle(row.folder)}>${iconTile(row.iconHost)}</article>`;
 }
 function groupField(name='',tiles=false){
   return `<label>分组名称<input name="name" value="${h(name)}" maxlength="48" required autocomplete="off" placeholder="例如，每日必看、工作台、设计灵感"></label>
@@ -64,6 +65,11 @@ function renderGroups(groups){
     content.innerHTML='<div class="group-grid"></div>';
     const board=content.firstElementChild;
     board.innerHTML=sections.map(groupPanel).join('');
+    for(const el of board.querySelectorAll('[data-cell]')){
+      const p=Number(el.dataset.cell);
+      el.style.gridColumnStart=String(p%6+1);
+      el.style.gridRowStart=String(Math.floor(p/6)+1);
+    }
     arrangeGroups(board);
     groupObserver=new ResizeObserver(()=>{if(board.isConnected&&!tileDrag)arrangeGroups(board)});
     groupObserver.observe(board);
@@ -118,7 +124,10 @@ function groupMenu(name,anchor){
     ['编辑分组','edit',()=>renameGroup(name)]
   ];
   if(!groupSearch){
-    const col=$$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
+    if(sections.some(g=>g.name===name&&g.tiles)){
+      items.push(['恢复紧凑排列','compact',()=>modal('恢复紧凑排列','<p>清除本组的自定义空位，按照书签顺序重新排列。磁贴大小不变。</p>','重新排列',()=>changeGroup('compactTiles',{group:name}))]);
+    }
+    const col=$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
     const i=col?[...col.children].findIndex(p=>p.dataset.group===name):-1;
     if(i>0)items.push(['向上移动','up',()=>saveTile(name,col,i-1)]);
     if(col&&i>=0&&i<col.children.length-1)items.push(['向下移动','lower',()=>saveTile(name,col,i+1)]);
@@ -329,4 +338,47 @@ function setupGroupBoard(){
   window.addEventListener('keydown',e=>{
     if(tileDrag&&e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false)}
   },true);
+}
+
+let cellDrag=null;
+function tileSpan(size){
+  return ({small:[1,1],wide:[4,2],large:[4,4]})[size]||[2,2];
+}
+function startCellDrag(tile,e,row){
+  if(groupSearch||!tile.hasAttribute('data-cell'))return;
+  const grid=tile.closest('.tile-matrix'),r=tile.getBoundingClientRect();
+  const [w,h]=tileSpan(row.tileSize);
+  const marker=document.createElement('div');
+  marker.className='cell-marker';marker.hidden=true;
+  const last=Math.max(...[...grid.children].map(el=>Math.floor(+el.dataset.cell/6)+tileSpan(rows[el.dataset.index].tileSize)[1]));
+  cellDrag={grid,marker,w,h,last,dx:(e.clientX-r.left)/r.width,dy:(e.clientY-r.top)/r.height};
+  grid.append(marker);grid.classList.add('placing');
+}
+function endCellDrag(){
+  if(!cellDrag)return;
+  cellDrag.grid.classList.remove('placing');
+  cellDrag.marker.remove();cellDrag=null;
+}
+function validCell(row,x,y,others){
+  const [w,h]=tileSpan(row.tileSize);
+  if(x<0||y<0||x+w>6||y>=512)return false;
+  return others.every(b=>{
+    if(row===b)return true;
+    const [bw,bh]=tileSpan(b.tileSize),bx=b.cell%6,by=Math.floor(b.cell/6);
+    return x+w<=bx||bx+bw<=x||y+h<=by||by+bh<=y||
+      (x===bx&&y===by&&w===bw&&h===bh);
+  });
+}
+function cellTarget(e){
+  const {grid,marker,w,h,last,dx,dy}=cellDrag;
+  marker.hidden=true;
+  if(!grid.contains(e.target))return;
+  const r=grid.getBoundingClientRect(),step=(r.width+4)/6;
+  const x=Math.max(0,Math.min(6-w,Math.round((e.clientX-r.left-dx*(w*step-4))/step)));
+  const y=Math.max(0,Math.min(last+4-h,Math.round((e.clientY-r.top-dy*(h*step-4))/step)));
+  const ok=validCell(groupDrag,x,y,rows.filter(b=>b.group===groupDrag.group));
+  Object.assign(marker.style,{left:x*step+'px',top:y*step+'px',width:w*step-4+'px',height:h*step-4+'px'});
+  marker.classList.toggle('invalid',!ok);
+  marker.hidden=false;
+  return ok?y*6+x:null;
 }

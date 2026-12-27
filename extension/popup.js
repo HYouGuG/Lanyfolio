@@ -91,6 +91,10 @@ function renderGroups(box,groups,icons={}){
       a.style.setProperty('--tone',symbol.style.color);
       if(group.tiles){
         a.className=['small','large','wide'].includes(item.tileSize)?item.tileSize:'medium';
+        if(Number.isInteger(item.cell)){
+          a.style.gridColumnStart=String(item.cell%6+1);
+          a.style.gridRowStart=String(Math.floor(item.cell/6)+1);
+        }
         a.setAttribute('aria-label',a.title);
         a.append(badge);
       }else a.append(badge,info);

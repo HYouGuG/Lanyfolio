@@ -397,3 +397,15 @@ test('Browser drops use the original profile id and honor Edge-only links',()=>{
   assert.equal(lookup({dataset:{dock:'0'}},edge).id,0);
   assert.equal(lookup({dataset:{dock:'0'}},null),undefined);
 });
+
+test('Manual tile targets allow empty cells and same-size swaps, reject overlap and overflow',()=>{
+  const valid=vm.runInNewContext(groups+'\nvalidCell');
+  const tile={cell:0},other={cell:2},wide={cell:12,tileSize:'wide'};
+  const all=[tile,other,wide];
+  assert.ok(valid(tile,4,6,all));
+  assert.ok(valid(tile,2,0,all));
+  assert.ok(!valid(tile,1,0,all));
+  assert.ok(!valid(tile,0,2,all));
+  assert.ok(!valid(wide,3,5,all));
+  assert.ok(!valid(wide,0,512,all));
+});

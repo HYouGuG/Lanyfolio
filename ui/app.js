@@ -528,7 +528,7 @@ function more(row,anchor){
   if(view!=='trash')common.unshift(['加入常用分组…','bolt',()=>assignGroup(k)]);
   if(view!=='trash'&&browserApps.length)common.unshift(['选择浏览器…','globe',()=>popup(browserApps.filter(a=>!m.url.startsWith('edge://')||a.edge).map(a=>[a.name,'globe',()=>openRow(row,a.id)]),anchor)]);
   if(row.group)return popup([
-    ['打开网页','open',()=>openRow(row)],...tileMenu(row,anchor),['置于组顶','up',()=>groupItem('first',row)],
+    ['打开网页','open',()=>openRow(row)],...tileMenu(row,anchor),...(Number.isInteger(row.cell)?[]:[['置于组顶','up',()=>groupItem('first',row)]]),
     ['编辑书签','edit',()=>editor(row)],...common,
     ['从本组移出','x',()=>groupItem('detach',row),'danger']
   ],anchor);
@@ -745,6 +745,7 @@ document.addEventListener('keydown',e=>{
 });
 let groupDrag=null;
 function clearDrop(){
+  endCellDrag();
   $$('.drop,.insert-before,.insert-after,.dragging-member').forEach(el=>
     el.classList.remove('drop','insert-before','insert-after','dragging-member'));
   groupDrag=null;dragged=[];
@@ -755,13 +756,14 @@ document.addEventListener('dragstart',e=>{
   dragged=selected.has(row.key)?[...selected]:[row.key];
   if(view==='groups'){
     groupDrag=row;
+    if(a.matches('.bookmark-tile'))startCellDrag(a,e,row);
     a.classList.add('dragging-member');
   }
   a.querySelector('.launch')?.remove();
   e.dataTransfer.effectAllowed=groupDrag?'linkMove':'move';e.dataTransfer.setData('text/plain',row.key);
 });
 function memberTarget(e){
-  if(!groupDrag)return;
+  if(!groupDrag||Number.isInteger(groupDrag.cell)||e.target.closest('.tile-matrix'))return;
   const tile=e.target.closest('.group-list .card');
   if(!tile)return;
   const row=rows[tile.dataset.index];
@@ -771,6 +773,12 @@ function memberTarget(e){
 }
 document.addEventListener('dragover',e=>{
   if(!dragged.length)return;
+  if(cellDrag){
+    const p=cellTarget(e);
+    if(p!==undefined){
+      e.preventDefault();e.dataTransfer.dropEffect=p===null?'none':'move';return;
+    }
+  }
   const el=e.target.closest('[data-folder]'),dest=memberTarget(e);
   const dock=e.target.closest('[data-dock]');
   if(dockBrowser(dock,groupDrag)){
@@ -790,6 +798,13 @@ document.addEventListener('dragleave',e=>{
 });
 document.addEventListener('dragend',clearDrop);
 document.addEventListener('drop',e=>{
+  if(cellDrag&&cellDrag.grid.contains(e.target)){
+    e.preventDefault();
+    const cell=cellTarget(e),{group,key,cell:old}=groupDrag;
+    clearDrop();
+    if(cell!=null&&cell!==old)changeGroup('place',{group,key,cell}).catch(fail);
+    return;
+  }
   const browser=dockBrowser(e.target.closest('[data-dock]'),groupDrag);
   if(browser){
     e.preventDefault();

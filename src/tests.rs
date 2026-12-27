@@ -784,3 +784,27 @@ fn tile_sizes_follow_members_and_stay_local_to_each_group() {
     lib.change_group(&json!({"action":"add","group":"one","keys":[key]})).unwrap();
     assert!(lib.query(&json!({"view":"groups"}))["items"][0]["tileSize"].is_null());
 }
+
+#[test]
+fn sparse_tiles_keep_holes_after_restart_and_sync_to_extension(){
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let keys:Vec<_>=(0..3).map(|n|lib.save("","",Mark{title:n.to_string(),..sample()},true).unwrap()).collect();
+    lib.change_group(&json!({"action":"create","name":"g","tiles":true,"keys":keys})).unwrap();
+    let place=|cell:usize|json!({"action":"place","group":"g","key":keys[0],"cell":cell});
+    for cell in [1,5,usize::MAX]{assert!(lib.change_group(&place(cell)).is_err());}
+    lib.change_group(&place(21)).unwrap();
+    let mut lib=dir.lib();
+    let query=json!({"view":"groups"});
+    let data=lib.query(&query);
+    assert_eq!(data["items"][0]["cell"],21);
+    assert_eq!(data["items"][1]["cell"],2);
+    assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"][0]["cell"],21);
+    let extra=lib.save("","",Mark{title:"extra".into(),..sample()},true).unwrap();
+    lib.change_group(&json!({"action":"add","group":"g","keys":[extra]})).unwrap();
+    assert!(lib.query(&query)["items"][3]["cell"].as_u64().unwrap()>21);
+    lib.change_group(&place(2)).unwrap();
+    assert_eq!(lib.query(&query)["items"][1]["cell"],21);
+    lib.change_group(&json!({"action":"compactTiles","group":"g"})).unwrap();
+    assert_eq!(lib.query(&query)["items"][0]["cell"],0);
+}

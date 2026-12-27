@@ -46,10 +46,10 @@ details>small{margin:4px;padding:5px;border-radius:7px;text-align:center;backgro
 .symbol.tiled:before{clip-path:none;width:5px;height:5px;transform:translate(-4px,-4px);box-shadow:8px 0,0 8px,8px 8px;border-radius:1px}
 #groups details{container-type:inline-size}
 .tile-matrix{display:grid;padding:5px;gap:4px;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:calc((100cqi - 30px)/6);grid-auto-flow:row dense}
-#groups .tile-matrix a{--edge:40px;display:grid;place-items:center;margin:0;border:0;padding:0;grid-column:span 2;grid-row:span 2;background:color-mix(in srgb,var(--tone) 17%,var(--paper))}
-#groups .tile-matrix .small{--edge:26px;grid-column:span 1;grid-row:span 1}
-#groups .tile-matrix .wide{grid-column:span 4}
-#groups .tile-matrix .large{--edge:58px;grid-column:span 4;grid-row:span 4}
+#groups .tile-matrix a{--edge:40px;display:grid;place-items:center;margin:0;border:0;padding:0;grid-column-end:span 2;grid-row-end:span 2;background:color-mix(in srgb,var(--tone) 17%,var(--paper))}
+#groups .tile-matrix .small{--edge:26px;grid-column-end:span 1;grid-row-end:span 1}
+#groups .tile-matrix .wide{grid-column-end:span 4}
+#groups .tile-matrix .large{--edge:58px;grid-column-end:span 4;grid-row-end:span 4}
 .tile-matrix .favicon{width:var(--edge);height:var(--edge);border-radius:24%}
 .tile-matrix .favicon img{max-width:75%;max-height:75%;object-fit:contain}
 #groups .tile-matrix a:is(:hover,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}

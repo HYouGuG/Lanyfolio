@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "lanyfolio"
-version = "0.0.12"
+version = "0.0.13"
 dependencies = [
  "base64",
  "encoding_rs",
