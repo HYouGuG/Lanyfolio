@@ -413,3 +413,53 @@ header{padding-right:134px}
 #folder-drag-hint{position:fixed;pointer-events:none;z-index:120;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:500;color:var(--ink);background:var(--paper);box-shadow:var(--shadow);border:1px solid var(--green);border-radius:8px;padding:6px 11px}
 .folder-confirm p{overflow-wrap:anywhere;margin:2px 0 12px;font-weight:600}
 .folder-confirm p:last-child{margin-bottom:0}
+
+/* Drag handles and insertion markers */
+.grip-dots{display:inline-block;flex:none;width:10px;height:15px;background:radial-gradient(circle,currentColor 1.1px,transparent 1.35px) 0 0/5px 5px;cursor:grab;color:var(--muted);opacity:.68}
+.tree-row:hover .grip-dots,.group-list .card:hover .grip-dots{color:var(--green);opacity:1}
+.tree-row .grip-dots{margin:0 -5px 0 1px}
+.tree-row .grip-dots+.tree-toggle.blank{width:6px}
+#folders{--pin:12px;--step:17px}
+.tree-children>.tree-node:has(>.tree-row:not([aria-expanded]))::after{width:calc(var(--step) - 9px)}
+.group-list .card .grip-dots{margin:0 -4px 0 -2px}
+.group-list .card.dragging-member{opacity:.4}
+.group-list .card:is(.insert-before,.insert-after)::after{position:absolute;content:"";inset:0 2px auto;height:3px;border-radius:3px;background:var(--green);z-index:4}
+.group-list .card.insert-after::after{top:auto;bottom:0}
+#marquee{position:fixed;pointer-events:none;z-index:15;border:1px solid var(--green);background:color-mix(in srgb,var(--green) 13%,transparent);border-radius:3px}
+.selecting-cards #content,.selecting-cards #content *{cursor:crosshair}
+#content .card.select-preview{outline:2px solid var(--green);outline-offset:-2px;background:var(--pale)}
+#content .card.unselect-preview.selected{opacity:.55}
+.dir-choice{display:block;min-width:0}
+.dir-choice>button.outline{display:flex;align-self:stretch;width:100%;height:43px;justify-content:space-between;gap:6px;font-weight:400;min-width:0}
+.dir-label{display:inline-flex;align-items:center;gap:7px;min-width:0;vertical-align:middle}
+.dir-label .ic{color:var(--folder-tone,var(--muted));fill:color-mix(in srgb,currentColor 16%,transparent);width:17px;height:17px;flex:none}
+.dark .dir-label .ic{color:color-mix(in srgb,var(--folder-tone,var(--muted)) 70%,white)}
+.pick-row .dir-label .ic{width:14px;height:14px}
+#folderPicker{position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--line);color:var(--ink);background:var(--paper);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+#folderPicker:popover-open{display:flex;flex-direction:column}
+#folderPicker .dir-search{display:flex;align-items:center;gap:7px;padding:4px 8px 7px;border-bottom:1px solid var(--line);color:var(--muted)}
+#folderPicker input{padding:4px;outline:none;border:none;background:transparent;flex:1;color:var(--ink)}
+#folderPicker [role=listbox]{overflow:auto;min-height:0;margin-top:4px;overscroll-behavior:contain}
+#folderPicker button{display:flex;justify-content:space-between;gap:5px;width:100%;font-size:13px;padding:7px}
+#folderPicker [aria-selected=true]{font-weight:600;color:var(--green)}
+#folderPicker button:is(:hover,.pointed){background:var(--pale)}
+dialog:has(.prefs){width:min(640px,94vw)}
+dialog:has(.prefs) .dialog-head{padding:14px 20px 10px}
+dialog:has(.prefs) .dialog-body{padding:0 20px 12px}
+.pref{display:grid;grid-template-columns:32px 1fr auto;gap:11px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.pref-icon{background:var(--pale);color:var(--green);border-radius:9px;display:grid;place-items:center;width:32px;height:32px}
+.pref-copy{min-width:0}
+.pref-copy>div,.prefs details,.pref-version{font-size:12px;color:var(--muted);line-height:1.55}
+.dark .pref-copy>div,.dark .prefs details,.dark .pref-version{color:#aac1bc}
+.pref-copy>div{margin-top:2px}
+.pref-actions,.pref-version{display:flex;align-items:center;gap:6px}
+.pref-actions button.outline{font-size:12px;padding:6px 9px;gap:5px;height:32px}
+.pref-actions .ic{width:15px;height:15px}
+.prefs details{padding:10px 0;border-top:1px solid var(--line)}
+.prefs summary{cursor:pointer;color:var(--ink);font-size:13px}
+.prefs details[open] summary{margin-bottom:6px}
+.pref-version{border-top:1px solid var(--line);padding-top:11px;justify-content:space-between}
+.pref-version small{font-size:12px}
+
+.pref-copy .clip{display:block;font-weight:500;color:var(--ink)}
+#folderPicker .dir-search input{background:transparent}

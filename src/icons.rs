@@ -42,7 +42,7 @@ fn png_ok(data:&[u8])->bool{
     let height=u32::from_be_bytes(data[20..24].try_into().unwrap());
     (8..=128).contains(&width) && height==width
 }
-fn cached(dir:&Path,url:&Url)->Option<String>{
+pub(crate) fn cached(dir:&Path,url:&Url)->Option<String>{
     let file=icon_path(dir,url);
     let meta=fs::symlink_metadata(&file).ok()?;
     if link(&meta)||!meta.is_file()||meta.len()>MAX_CACHE as u64{return None}

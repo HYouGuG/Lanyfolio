@@ -25,7 +25,7 @@ function folderTree(folders,order=[]){
   }
   const ranks=new Map(order.map((path,i)=>[path,i]));
   function paint(siblings,parent=-1,grandparent=-1){
-    if(ranks.size)siblings.sort((a,b)=>(ranks.get(a.dir)??Infinity)-(ranks.get(b.dir)??Infinity));
+
     const used=new Set();
     let previous=parent;
     for(const node of siblings){
@@ -56,6 +56,8 @@ function folderTree(folders,order=[]){
       used.add(index);
       paint(node.children,index,parent);
     }
+    // Apply display order only after assigning colours.
+    if(ranks.size)siblings.sort((a,b)=>(ranks.get(a.dir)??Infinity)-(ranks.get(b.dir)??Infinity));
   }
   paint(roots);
   return {roots,nodes};
@@ -96,7 +98,7 @@ function folderBranch(node,current){
   return `<div class="tree-node${ancestor?' ancestor':''}"${folderStyle(dir)}>
     <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)} · 拖动排序或移入其他分类"
       ${branch?`aria-expanded="${open}"`:''} ${active?'aria-current="page"':''}>
-      ${trigger}${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
+      <span class="grip-dots" aria-hidden="true"></span>${trigger}${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
       <span class="num">${count}</span><span class="more" title="管理分类">•••</span>
     </button>
     ${open?`<div class="tree-children" style="--branch-tone:${node.tone}">${direct}${children.map(c=>folderBranch(c,current)).join('')}</div>`:''}

@@ -189,7 +189,7 @@ function pickBookmarks(group=''){
       return `<label class="pick-row" title="${h(item.title+'\n'+item.url+'\n'+folder)}">
         <input type="checkbox" value="${h(key)}" ${chosen.has(key)?'checked':''}>${pic}
         <span class="pick-label"><span class="clip">${h(item.title)}</span>
-          <small class="clip">${h(iconHost||item.url)} · ${h(folder||'未分类')}</small></span></label>`;
+          <small class="clip">${h(iconHost||item.url)} · ${folderLabel(folder)}</small></span></label>`;
     }).join('')||`<p>${search.value?'没有匹配的书签':group?'没有可添加的其他书签':'书签库为空，可以先创建分组。'}</p>`;
     results.scrollTop=0;
     const pages=Math.max(1,Math.ceil(data.total/data.size));

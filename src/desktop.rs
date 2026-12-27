@@ -233,6 +233,16 @@ impl App {
                 if dest!=folder {lib.commit()?}
                 return Ok(json!(dest))
             }
+            "newIcon" => {
+                if lib.root!=Path::new(text(req,"root")) || key.starts_with(TRASH){return Ok(Value::Null)}
+                if let Some(url)=lib.items.get(key).and_then(|m|icons::origin(&m.url)){
+                    let dir=checked(&lib.root,&format!("{DATA}/icons"),false).ok();
+                    if dir.as_deref().and_then(|p|icons::cached(p,&url)).is_none(){
+                        return Ok(json!(icons::host(&url)))
+                    }
+                }
+                return Ok(Value::Null)
+            }
             "group" => return lib.change_group(req),
             "refresh" => {
                 *lib = Library::load(lib.root.clone())?;

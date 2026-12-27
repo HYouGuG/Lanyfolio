@@ -258,14 +258,23 @@ impl Library {
                     groups[pos.ok_or("分组不存在")?].expanded = expanded;
                 }
             }
-            "detach" | "first" => {
+            "detach" | "first" | "reorder" => {
                 let group = &mut groups[pos.ok_or("分组不存在")?];
                 let members = &mut group.members;
                 let id = self.items.get(text(req, "key")).and_then(|m| m.quick_id)
                     .ok_or("书签不存在")?;
                 let index = members.iter().position(|v| *v == id).ok_or("书签未加入此分组")?;
                 members.remove(index);
-                if action == "first" { members.insert(0, id); } else { group.sources.remove(&id); }
+                match action {
+                    "first" => members.insert(0,id),
+                    "reorder" => {
+                        let target=self.items.get(text(req,"target")).and_then(|m|m.quick_id)
+                            .ok_or("目标书签不存在")?;
+                        let at=members.iter().position(|v|*v==target).ok_or("请在同一个分组内排序")?;
+                        members.insert(at+usize::from(req["after"]==true),id);
+                    }
+                    _ => {group.sources.remove(&id);}
+                }
             }
             _ => return Err("无效的分组操作".into()),
         }

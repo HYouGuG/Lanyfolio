@@ -204,6 +204,10 @@ function fetchIcon(row,root){
   syncIcons(host);
   return job;
 }
+async function loadNewIcon(key,root){
+  const iconHost=await request('newIcon',{key,root});
+  if(iconHost&&root===lib?.root)await fetchIcon({key,iconHost},root);
+}
 async function updateIcon(row){
   const root=lib.root;
   if(iconJobs.has(iconKey(root,row.iconHost)))return;
@@ -266,7 +270,7 @@ function card({key,folder:dir,domain,item:m,iconHost},i){
     '';
   const style=folderStyle(dir);
   const header=`<article tabindex="0" role="button" class="card ${selected.has(key)?'selected':''}${style?' filed':''}"${style} data-index="${i}" draggable="${!trash}">
-    <div class="line">${iconTile(iconHost)}
+    <div class="line">${grouped?'<span class="grip-dots" title="拖动调整组内顺序"></span>':''}${iconTile(iconHost)}
     <div class="info"><div class="name clip">${h(m.title)}</div><div class="site clip">${highlightDomain(!grouped&&mode==='list'?m.url:site,domain)}</div></div>
     ${primary}</div>`;
   if(compact)return header+'</article>';
@@ -348,8 +352,69 @@ function modal(title,body,ok,onSave,danger=false){
   };
   form.querySelector('input:not([type=checkbox]),select')?.focus();
 }
+function folderLabel(dir,short=false){
+  const text=dir?(short?dir.split('/').at(-1):dir.split('/').join(' › ')):'未分类（根目录）';
+  return `<span class="dir-label"${folderStyle(dir)}>${ico(dir?'folder':'inbox')}<span class="clip">${h(text)}</span></span>`;
+}
 function choice(dir=''){
-  return `<select name="folder"><option value="">未分类（根目录）</option>${Object.keys(lib.folders).map(d=>`<option value="${h(d)}" ${d===dir?'selected':''}>${h(d)}</option>`).join('')}</select>`;
+  return `<span class="dir-choice"><input type="hidden" name="folder" value="${h(dir)}"><button type="button" class="outline" data-act="chooseFolder" aria-haspopup="listbox">${folderLabel(dir)}${ico('down')}</button></span>`;
+}
+function setChoice(btn,dir){
+  btn.previousElementSibling.value=dir;
+  btn.innerHTML=folderLabel(dir)+ico('down');
+}
+function chooseFolder(btn){
+  const current=btn.previousElementSibling.value;
+  const pop=document.createElement('div');
+  pop.id='folderPicker';pop.setAttribute('popover','auto');
+  pop.innerHTML=`<div class="dir-search">${ico('search')}<input placeholder="搜索分类或路径" aria-label="搜索分类或路径"></div><div role="listbox"></div>`;
+  dialog.append(pop);
+  const input=pop.querySelector('input'),list=pop.lastElementChild,options=[{dir:'',level:0}];
+  function collect(nodes,level){
+    for(const node of nodes){options.push({dir:node.dir,level});collect(node.children,level+1)}
+  }
+  collect(tree.roots,0);
+  if(current&&!tree.nodes.has(current))options.push({dir:current,level:0});
+  let index=0,filtered=[];
+  function mark(next){
+    list.children[index]?.classList.remove('pointed');
+    index=Math.max(0,Math.min(next,filtered.length-1));
+    const active=list.children[index];
+    if(!active)return;
+    active.classList.add('pointed');active.scrollIntoView({block:'nearest'});
+  }
+  function paint(){
+    const q=input.value.trim().toLowerCase();
+    filtered=options.filter(o=>(o.dir||'未分类').toLowerCase().includes(q));
+    list.innerHTML=filtered.map(({dir,level},i)=>`<button type="button" tabindex="-1" role="option" aria-selected="${dir===current}" data-option="${i}" title="${h(dir)}" style="padding-left:${10+(q?0:Math.min(level,9)*16)}px">${folderLabel(dir,!q)}${dir===current?ico('check'):''}</button>`).join('')||'<div class="hint">没有匹配的分类</div>';
+    mark(q?0:filtered.findIndex(o=>o.dir===current));
+  }
+  function pick(i){
+    if(!filtered[i])return;
+    setChoice(btn,filtered[i].dir);pop.hidePopover();btn.focus();
+  }
+  list.onclick=e=>{
+    const option=e.target.closest('[data-option]');
+    if(option)pick(Number(option.dataset.option));
+  };
+  input.oninput=paint;
+  input.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();pick(index)}
+    if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();mark(index+(e.key==='ArrowDown'?1:-1))}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();pop.hidePopover();btn.focus()}
+  };
+  function place(){
+    const r=btn.getBoundingClientRect(),below=innerHeight-r.bottom-10,above=r.top-10;
+    const up=below<240&&above>below;
+    Object.assign(pop.style,{top:'auto',bottom:'auto',width:r.width+'px',left:r.left+'px',maxHeight:Math.min(320,up?above:below)+'px',
+    [up?'bottom':'top']:(up?innerHeight-r.top+4:r.bottom+4)+'px'});
+  }
+  const events=new AbortController();
+  window.addEventListener('resize',place,{signal:events.signal});
+  dialog.addEventListener('scroll',place,{signal:events.signal});
+  pop.ontoggle=e=>{if(e.newState==='closed'){events.abort();pop.remove()}};
+  dialog.addEventListener('close',()=>events.abort(),{once:true,signal:events.signal});
+  place();pop.showPopover();paint();input.focus({preventScroll:true});
 }
 function editor(row,capture,targetGroup=''){
   const m=row?.item||capture||{},key=row?.key||'';
@@ -374,8 +439,7 @@ function editor(row,capture,targetGroup=''){
       let destination=dir;
       if(name){
         destination=await request('folder',{action:'create',folder:dir,name});
-        const opt=new Option(destination,destination,true,true);
-        $('#dialog select').add(opt);
+        setChoice($('#dialog [data-act=chooseFolder]'),destination);
         $('#inlineNew input').value='';$('#inlineNew').hidden=true;
       }
       let savedKey;
@@ -400,7 +464,9 @@ function editor(row,capture,targetGroup=''){
         if(quickGroup&&view==='groups')reset('groups');
         else reset(destination?'folder':'all',destination,directOnly&&destination===folder);
       }
+      const root=lib.root;
       await reload(!!row);toast(message);
+      if(!row)loadNewIcon(savedKey,root).catch(()=>{});
     });
   $('[data-act=inlineFolder]').title='在所选位置新建分类';
 }
@@ -470,20 +536,22 @@ async function openRow(row,browser){
   await request('open',{key:row.key,browser});await reload()
 }
 function settings(){
-  modal('软件设置',`<section class="block"><h4>览页 Lanyfolio <small>v__VERSION__ 测试版</small></h4>
-   <div class="line">${button('connect','浏览器助手','puzzle')}<span class="hint">${registered?'浏览器接入已开启':'浏览器接入未开启'}</span></div></section>
-   <section class="block"><h4>${ico('folder')}书签文件夹</h4><p>${h(lib.root)}</p>
-   <p>切换文件夹会打开另一个书签库。原来的文件保留在原处。${lib.skipped?'已跳过 '+lib.skipped+' 个无效快捷方式或链接。':''}</p>
-   <div class="line">${button('root','打开文件夹','open')+button('choose','切换文件夹','folder')}</div></section>
-   <section class="block"><h4>${ico('import')}导入与导出</h4><p>导入 Chrome、Edge 或 Firefox 导出的 HTML 文件。保留原分类，自动跳过已有网址。导出不包含回收站。</p>
-   <div class="line">${button('import','导入 HTML','import')+button('export','导出 HTML','export')}</div></section>
-   <section class="block"><h4>${ico('gear')}显示设置</h4><p>备份或恢复主题、侧栏宽度和视图布局。不会修改书签库或浏览器接入权限。</p>
-   <div class="line">${button('importSettings','导入设置','import')+button('exportSettings','导出设置','export')}</div></section>
-   <section class="block"><h4>${ico('globe')}网站图标</h4><p>图标缓存在书签文件夹的 .leafmark/icons 下。右键点击书签可单独更新，顶部按钮可更新当前页。</p>
-   <p>自动补全${autoIcons?'已开启':'已关闭'}。开启后，浏览书签时会向当前页缺少图标的网站请求图标，必要时访问首页和网站指定的图标资源。不会发送书签路径、标题或备注。</p>
-   ${button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全','globe')}</section>
-   <section class="block"><h4>${ico('lock')}本地数据</h4><p>备份时请复制整个书签文件夹，包括 .leafmark 目录中的标签、备注、访问记录和回收站。在资源管理器中改动后按 F5 刷新。</p>
-   <div class="hint">Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</div></section>`);
+  const section=(icon,title,desc,actions)=>`<section class="pref">
+    <div class="pref-icon">${ico(icon)}</div><div class="pref-copy"><strong>${title}</strong><div>${desc}</div></div>
+    <div class="pref-actions">${actions}</div></section>`;
+  modal('软件设置',`<div class="prefs">
+    ${section('folder','书签文件夹',`<span class="clip" title="${h(lib.root)}">${h(lib.root)}</span>${lib.skipped?'已跳过 '+lib.skipped+' 个无效项。':''}切换书签库会保留原文件。`,
+      button('root','打开','open')+button('choose','切换','folder'))}
+    ${section('import','浏览器书签','支持 Chrome、Edge 和 Firefox 的 HTML 文件。导入时跳过重复网址，导出不含回收站。',
+      button('import','导入 HTML')+button('export','导出 HTML'))}
+    ${section('gear','显示设置','备份主题、侧栏宽度和视图布局，不含书签和浏览器权限。',
+      button('importSettings','导入设置')+button('exportSettings','导出设置'))}
+    ${section('puzzle','浏览器助手',registered?'已开启接入 · 可从扩展收藏网页、访问常用分组':'未开启接入 · 设置扩展或书签栏按钮',button('connect','管理接入','right'))}
+    ${section('globe','网站图标','新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。',
+      button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全'))}
+    <details><summary>本地备份与快捷键</summary>复制整个书签文件夹，包括 .leafmark 中的分组、标签、备注、图标和回收站。外部修改后按 F5 刷新。<br>Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</details>
+    <div class="pref-version"><b>览页 Lanyfolio</b><small>v__VERSION__ 测试版</small></div>
+    </div>`);
 }
 const bookmarklet="javascript:(()=>{if(!/^https?:$/.test(location.protocol)){alert('请在普通网页上使用览页');return}location.href='lanyfolio://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title.slice(0,500))})()";
 function connect(){
@@ -562,6 +630,7 @@ async function action(e){
     case 'newFolder':return folderDialog('create');
     case 'foldFolders':return foldFolders(d.close==='true');
     case 'pathMenu':return popup(pathParts(folder).slice(0,directOnly?undefined:-1).map(({path,name})=>[name,'folder',()=>goFolder(path)]),el);
+    case 'chooseFolder':return chooseFolder(el);
     case 'inlineFolder':{
       const line=$('#inlineNew');line.hidden=!line.hidden;line.querySelector('input').value='';
       if(!line.hidden)line.querySelector('input').focus();break
@@ -660,22 +729,132 @@ document.addEventListener('keydown',e=>{
   const delta={ArrowDown:cols,ArrowUp:-cols,ArrowRight:1,ArrowLeft:-1}[e.key];
   if(delta){e.preventDefault();$$('.card')[i+delta]?.focus()}
 });
+let groupDrag=null;
+function clearDrop(){
+  $$('.drop,.insert-before,.insert-after,.dragging-member').forEach(el=>
+    el.classList.remove('drop','insert-before','insert-after','dragging-member'));
+  groupDrag=null;dragged=[];
+}
 document.addEventListener('dragstart',e=>{
   const a=e.target.closest('.card');if(!a||view==='trash')return;
-  const key=rows[a.dataset.index].key;
-  dragged=selected.has(key)?[...selected]:[key];
-  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',key);
+  const row=rows[a.dataset.index];
+  dragged=selected.has(row.key)?[...selected]:[row.key];
+  if(view==='groups'){
+    groupDrag=row;
+    a.classList.add('dragging-member');
+  }
+  a.querySelector('.launch')?.remove();
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',row.key);
 });
+function memberTarget(e){
+  if(!groupDrag)return;
+  const tile=e.target.closest('.group-list .card');
+  if(!tile)return;
+  const row=rows[tile.dataset.index];
+  if(row.group!==groupDrag.group||row.key===groupDrag.key)return;
+  const r=tile.getBoundingClientRect();
+  return {tile,after:e.clientY>=r.top+r.height/2,key:row.key};
+}
 document.addEventListener('dragover',e=>{
-  const el=e.target.closest('[data-folder]');
-  if(el&&dragged.length){e.preventDefault();el.classList.add('drop')}
+  if(!dragged.length)return;
+  const el=e.target.closest('[data-folder]'),dest=memberTarget(e);
+  if(el||dest)e.preventDefault();
+  if(el)el.classList.add('drop');
+  if(dest){
+    const {tile,after}=dest;
+    tile.classList.toggle('insert-before',!after);
+    tile.classList.toggle('insert-after',after);
+  }
 });
-document.addEventListener('dragleave',e=>e.target.closest('.drop')?.classList.remove('drop'));
-document.addEventListener('dragend',()=>{dragged=[];$$('.drop').forEach(el=>el.classList.remove('drop'))});
+document.addEventListener('dragleave',e=>{
+  const el=e.target.closest('.drop,.insert-before,.insert-after');
+  if(el&&!el.contains(e.relatedTarget))el.classList.remove('drop','insert-before','insert-after');
+});
+document.addEventListener('dragend',clearDrop);
 document.addEventListener('drop',e=>{
-  const el=e.target.closest('[data-folder]');
-  if(el&&dragged.length){e.preventDefault();runBatch('move',dragged,{folder:el.dataset.folder})}
+  const el=e.target.closest('[data-folder]'),dest=memberTarget(e);
+  if(dest){
+    e.preventDefault();
+    const {group,key}=groupDrag;
+    clearDrop();
+    changeGroup('reorder',{group,key,target:dest.key,after:dest.after}).catch(fail);
+  }else if(el&&dragged.length){
+    e.preventDefault();const keys=dragged;clearDrop();
+    runBatch('move',keys,{folder:el.dataset.folder});
+  }
 });
+
+function hitsBox(a,b){
+  return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+}
+function setupMarquee(){
+  let state=null,frame=0,ignoreClick=false;
+  const rect=document.createElement('div');
+  rect.id='marquee';rect.hidden=true;document.body.append(rect);
+  function paint(){
+    const s=state,r=content.getBoundingClientRect();
+    if(s.rows!==rows||busy||dialog.open)return end(false);
+    const delta=s.y<r.top+18?-7:s.y>r.bottom-18?7:0;
+    if(delta)content.scrollTop+=delta;
+    const x=Math.max(r.left,Math.min(r.right,s.x)),y=Math.max(r.top,Math.min(r.bottom,s.y));
+    const start=s.top-content.scrollTop;
+    const box={left:Math.min(s.left,x),right:Math.max(s.left,x),top:Math.min(start,y),bottom:Math.max(start,y)};
+    const top=Math.max(box.top,r.top);
+    Object.assign(rect.style,{left:box.left+'px',top:top+'px',width:(box.right-box.left)+'px',height:(Math.min(r.bottom,box.bottom)-top)+'px'});
+    s.next=new Set(s.base);
+    for(const tile of s.tiles){
+      const key=rows[tile.dataset.index].key;
+      if(hitsBox(box,tile.getBoundingClientRect()))s.next.add(key);
+      tile.classList.toggle('select-preview',s.next.has(key));
+      tile.classList.toggle('unselect-preview',!s.next.has(key));
+    }
+  }
+  function tick(){
+    paint();
+    if(state)frame=requestAnimationFrame(tick);
+  }
+  function end(commit){
+    const s=state;if(!s)return;
+    state=null;cancelAnimationFrame(frame);rect.hidden=true;
+    if(content.hasPointerCapture(s.id))content.releasePointerCapture(s.id);
+    if(!s.active)return;
+    document.body.classList.remove('selecting-cards');
+    for(const tile of s.tiles)tile.classList.remove('select-preview','unselect-preview');
+    ignoreClick=true;setTimeout(()=>ignoreClick=false,0);
+    if(commit&&s.next&&s.rows===rows){
+      selected=s.next;multi=selected.size>0;
+      const scroll=content.scrollTop;render();content.scrollTop=scroll;
+    }
+  }
+  content.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||e.pointerType==='touch'||view==='groups'||busy||!rows.length||
+       e.target.closest('button,input,.card')||e.clientX>=content.getBoundingClientRect().left+content.clientWidth)return;
+    state={rows,id:e.pointerId,base:e.ctrlKey||e.shiftKey?new Set(selected):new Set(),
+      tiles:[...content.querySelectorAll('.card')],left:e.clientX,top:e.clientY+content.scrollTop,x:e.clientX,y:e.clientY};
+    content.setPointerCapture(e.pointerId);
+  });
+  content.addEventListener('pointermove',e=>{
+    if(!state||e.pointerId!==state.id)return;
+    if(!state.active){
+      if(Math.hypot(e.clientX-state.x,e.clientY-state.y)<5)return;
+      state.active=true;hide();rect.hidden=false;document.body.classList.add('selecting-cards');
+      $$('.launch').forEach(el=>el.remove());frame=requestAnimationFrame(tick);
+    }
+    state.x=e.clientX;state.y=e.clientY;
+  });
+  content.addEventListener('pointerup',e=>{
+    if(state?.id!==e.pointerId)return;
+    if(state.active){state.x=e.clientX;state.y=e.clientY;paint()}
+    end(true);
+  });
+  content.addEventListener('lostpointercapture',e=>{if(state?.id===e.pointerId)end(false)});
+  window.addEventListener('blur',()=>end(false));
+  window.addEventListener('keydown',e=>{
+    if(state&&e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false)}
+  },true);
+  window.addEventListener('click',e=>{if(ignoreClick&&content.contains(e.target)){e.preventDefault();e.stopPropagation()}},true);
+}
+setupMarquee();
 setupFolderDrag();
 wait('正在读取书签…',async()=>{
   try{await setupDisplay();useState(await request('init'));await query();await readBrowsers()}

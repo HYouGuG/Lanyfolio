@@ -129,7 +129,7 @@ async function setupDisplay(){
   };
   window.addEventListener('resize',()=>{sizePanel(panelWidth);$$('.launch').forEach(x=>browseChoices(x.parentElement))});
   content.addEventListener('pointerover',e=>{
-    if(e.pointerType==='touch')return;
+    if(e.pointerType==='touch'||e.buttons)return;
     const tile=e.target.closest('.card');
     if(tile&&!tile.contains(e.relatedTarget))browseChoices(tile);
   });

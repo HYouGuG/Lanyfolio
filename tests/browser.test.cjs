@@ -166,7 +166,7 @@ function iconHarness() {
   const block = app.slice(app.indexOf('let cachedIcons='),app.indexOf('function shortDate('));
   const api = vm.runInNewContext(block+
     "iconPng=async raw=>raw;autoIcons=true;cachedIcons={'one.org':null,'two.org':'old'};"+
-    '({refreshIcons,updateIcon,cachedIcons})', context);
+    '({refreshIcons,loadNewIcon,updateIcon,cachedIcons})', context);
   return {calls,messages,context,...api};
 }
 test('One icon request per host, preserve previous icons after errors, skip trash',async()=>{
@@ -299,4 +299,27 @@ test('A cross-parent drop sends no operation until explicit confirmation',async(
   assert.equal(calls[0].op,'placeFolder');
   assert.equal(calls[0].data.confirmed,true);
   assert.equal(api.state.folder,'B/A');
+});
+
+test('Folder identity keeps its tone across custom sibling order',()=>{
+  const {folderTree}=bookmarkHarness();
+  const folders={AI:3,Work:1,Games:2,Design:4,'Design/Assets':2,'Design/Books':2};
+  const a=folderTree(folders),b=folderTree(folders,Object.keys(folders).reverse());
+  assert.equal(b.roots[0].name,'Design');
+  for(const [path,node] of a.nodes)assert.equal(node.tone,b.nodes.get(path).tone);
+});
+test('New bookmarks fetch a missing icon even when their page is not displayed',async()=>{
+  const {context,loadNewIcon}=iconHarness();
+  const ops=[];
+  context.request=async(op,p)=>{ops.push(op);return op==='newIcon'?(p.key==='cached'?null:'other.org'):'png'};
+  await loadNewIcon('cached','test');
+  await loadNewIcon('uncached','test');
+  assert.deepEqual(ops,['newIcon','newIcon','fetchIcon','saveIcon']);
+});
+test('Marquee intersects partial cards but ignores adjacent edges',()=>{
+  const hit=vm.runInNewContext(app.slice(app.indexOf('function hitsBox('),app.indexOf('function setupMarquee('))+'hitsBox');
+  const box={left:0,right:130,top:30,bottom:110};
+  assert.equal(hit(box,{left:120,right:260,top:100,bottom:160}),true);
+  assert.equal(hit(box,{left:130,right:260,top:50,bottom:90}),false);
+  assert.equal(hit(box,{left:5,right:60,top:5,bottom:29}),false);
 });

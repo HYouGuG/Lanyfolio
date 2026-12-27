@@ -237,6 +237,8 @@ fn cached_website_icons() {
     let mut app = crate::desktop::App::new(&home.0);
     assert_eq!(app.dispatch(&json!({"op":"init"})).unwrap()["autoIcons"], false);
     let key = app.dispatch(&json!({"op":"save","item":sample()})).unwrap();
+    let lookup=json!({"op":"newIcon","key":key,"root":library.0});
+    assert_eq!(app.dispatch(&lookup).unwrap(),"example.org");
     let mut second = sample();
     second.url = "https://example.org/other".into();
     app.dispatch(&json!({"op":"save","item":second})).unwrap();
@@ -249,6 +251,7 @@ fn cached_website_icons() {
     let mut save = json!({"op":"saveIcon","key":key,"host":"example.org","root":library.0,"png":png});
     assert_eq!(app.icon_source(&save).unwrap().as_str(),"https://example.org/");
     app.dispatch(&save).unwrap();
+    assert!(app.dispatch(&lookup).unwrap().is_null());
     assert!(library.0.join(DATA).join("icons/site-example.org.png").is_file());
     for (key, value) in [("root",json!(home.0)),("host",json!("example.com")),("png",json!("data:image/png;base64,AA=="))] {
         let old = std::mem::replace(&mut save[key], value);
@@ -703,4 +706,25 @@ fn group_sources_follow_edits_then_rebuild_after_missing_scan() {
     let lib=dir.lib();
     assert_eq!(lib.query(&json!({"view":"groups"}))["items"][0]["key"],"新目录/重新命名.url");
     assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"][0]["url"],"https://example.org/edited");
+}
+
+#[test]
+fn reorder_group_only_and_keep_sources(){
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let a=lib.save("","",sample(),false).unwrap();
+    let b=lib.save("","",sample(),true).unwrap();
+    let c=lib.save("","",sample(),true).unwrap();
+    for name in ["A","B"]{
+        lib.change_group(&json!({"action":"create","name":name,"keys":[a,b,c]})).unwrap();
+    }
+    let q=json!({"view":"groups"});
+    lib.change_group(&json!({"action":"reorder","group":"A","key":a,"target":c,"after":true})).unwrap();
+    assert_eq!(dir.lib().query(&q)["items"][2]["key"],a);
+    lib.change_group(&json!({"action":"reorder","group":"A","key":c,"target":b})).unwrap();
+    assert!(lib.change_group(&json!({"action":"reorder","group":"A","key":b,"target":"absent"})).is_err());
+    let data=dir.lib().query(&q);
+    assert_eq!(data["items"][0]["key"],c);
+    assert_eq!(data["items"][3]["key"],a);
+    assert_eq!(data["total"],6);
 }
