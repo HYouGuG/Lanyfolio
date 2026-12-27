@@ -1,21 +1,31 @@
 //! Quick groups reference existing shortcuts, including after a move or rename.
 use crate::{
     files::{atomic, checked, link, now, parent, Result, DATA, TRASH},
-    library::{text, Library},
+    library::{text, Library, Mark},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs, io,
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Source {
+    path: String,
+    url: String,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Group {
     name: String,
     expanded: bool,
     members: Vec<u64>,
+    // Keep the ordered IDs for older clients, but make groups recoverable
+    // without index.json. Shared bookmarks have the same ID in every group.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sources: BTreeMap<u64, Source>,
 }
 
 #[derive(Default)]
@@ -65,6 +75,45 @@ impl Groups {
                 error: Some(format!("常用分组读取失败，原文件已保留。{e}")),
             },
         }
+    }
+
+    // Only supply hints for an ID that the index no longer knows about.
+    // Never use a stored source path for filesystem access.
+    pub fn recovery_sources(&self) -> impl Iterator<Item=(u64, &str, &str)> {
+        self.list.iter().flat_map(|g| g.members.iter().filter_map(|id| {
+            let source = g.sources.get(id)?;
+            Some((*id, source.path.as_str(), source.url.as_str()))
+        }))
+    }
+
+    pub(crate) fn sync(&mut self, root:&Path, items:&HashMap<String,Mark>,
+                       missing:&HashMap<String,Mark>) -> Result<()> {
+        if self.error.is_some() || self.list.is_empty() {return Ok(())}
+        let mut by_id=HashMap::new();
+        for (path,m) in items {
+            if let Some(id)=m.quick_id {by_id.insert(id,(path.as_str(),&m.url));}
+        }
+        for (key,m) in missing {
+            if let (Some(id),Some(path))=(m.quick_id,crate::library::missing_path(key)) {
+                by_id.entry(id).or_insert((path,&m.url));
+            }
+        }
+        let mut updated=self.list.clone();
+        for g in &mut updated {
+            let mut seen=HashSet::new();
+            // Pending shortcuts and trash remain in by_id. Only truly
+            // orphaned references and repeated entries are discarded.
+            g.members.retain(|id|seen.insert(*id) && by_id.contains_key(id));
+            g.sources=g.members.iter().map(|id|{
+                let (path,url)=by_id[id];
+                (*id,Source{path:path.to_owned(),url:url.clone()})
+            }).collect();
+        }
+        if updated!=self.list {
+            atomic(&group_path(root)?, &serde_json::to_vec(&updated)?, true)?;
+            self.list=updated;
+        }
+        Ok(())
     }
 
     pub fn referenced_ids(&self) -> HashSet<u64> {
@@ -154,11 +203,12 @@ impl Library {
             };
             if seen.insert(id) {
                 group.members.push(id);
+                group.sources.insert(id,Source{path:key.clone(),url:mark.url.clone()});
             }
         }
         // IDs must be durable before any group can reference them.
         if changed {
-            self.commit()?;
+            self.write_index()?;
         }
         group.expanded = true;
         Ok(group.members.len() - before)
@@ -181,7 +231,7 @@ impl Library {
                 return Err("已有同名常用分组".into());
             }
             if action == "create" {
-                groups.push(Group { name: new, expanded: true, members: Vec::new() });
+                groups.push(Group { name: new, expanded: true, members: Vec::new(), sources: BTreeMap::new() });
             } else {
                 groups[pos.ok_or("分组不存在")?].name = new;
             }
@@ -209,17 +259,19 @@ impl Library {
                 }
             }
             "detach" | "first" => {
-                let members = &mut groups[pos.ok_or("分组不存在")?].members;
+                let group = &mut groups[pos.ok_or("分组不存在")?];
+                let members = &mut group.members;
                 let id = self.items.get(text(req, "key")).and_then(|m| m.quick_id)
                     .ok_or("书签不存在")?;
                 let index = members.iter().position(|v| *v == id).ok_or("书签未加入此分组")?;
                 members.remove(index);
-                if action == "first" { members.insert(0, id); }
+                if action == "first" { members.insert(0, id); } else { group.sources.remove(&id); }
             }
             _ => return Err("无效的分组操作".into()),
         }
         atomic(&group_path(&self.root)?, &serde_json::to_vec(&groups)?, true)?;
         self.groups.list = groups;
+        if matches!(action,"remove"|"detach"){self.commit()?;}
         Ok(json!({"added":added, "names":self.groups.names()}))
     }
 }

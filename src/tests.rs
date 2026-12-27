@@ -624,3 +624,83 @@ fn group_url_recovery_across_rebuilt_folders() {
         }
     }
 }
+
+#[test]
+fn groups_upgrade_old_ids_and_remove_only_orphans() {
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let key=lib.save("","",sample(),false).unwrap();
+    lib.change_group(&json!({"action":"create","name":"工作","keys":[key]})).unwrap();
+    let id=lib.items[&key].quick_id.unwrap();
+    let file=dir.0.join(DATA).join("groups.json");
+    let legacy=json!([{"name":"工作","expanded":true,"members":[999,id,id,123]}]);
+    fs::write(&file,serde_json::to_vec(&legacy).unwrap()).unwrap();
+    let mut lib=dir.lib();
+    let saved:serde_json::Value=serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(saved[0]["members"],json!([id]));
+    assert_eq!(saved[0]["sources"][id.to_string()]["url"],sample().url);
+    lib.change_group(&json!({"action":"create","name":"学习","keys":[key]})).unwrap();
+    lib.change_group(&json!({"action":"detach","group":"工作","key":key})).unwrap();
+    assert_eq!(dir.lib().items[&key].quick_id,Some(id));
+    lib.change_group(&json!({"action":"remove","group":"学习"})).unwrap();
+    assert_eq!(dir.lib().items[&key].quick_id,None);
+    assert!(dir.0.join(key).is_file());
+}
+
+#[test]
+fn group_sources_rebuild_index_with_duplicate_urls_and_purge() {
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let first=lib.save("","",sample(),false).unwrap();
+    let second=lib.save("","",sample(),true).unwrap();
+    lib.change_group(&json!({"action":"create","name":"参考","keys":[first,second]})).unwrap();
+    let index=dir.0.join(DATA).join("index.json");
+    fs::remove_file(&index).unwrap();
+    let mut lib=dir.lib();
+    let q=json!({"view":"groups"});
+    assert_eq!(lib.query(&q)["items"][0]["key"],first);
+    assert_eq!(lib.query(&q)["items"][1]["key"],second);
+    assert!(!lib.items[&first].title.is_empty());
+    let mut rebuilt:serde_json::Value=serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
+    for mark in rebuilt.as_object_mut().unwrap().values_mut(){
+        mark.as_object_mut().unwrap().remove("quick_id");
+    }
+    rebuilt[&first]["note"]=json!("保留新备注");
+    fs::write(&index,serde_json::to_vec(&rebuilt).unwrap()).unwrap();
+    lib=dir.lib();
+    assert_eq!(lib.query(&q)["items"][0]["key"],first);
+    assert_eq!(lib.query(&q)["items"][1]["key"],second);
+    assert_eq!(lib.items[&first].note,"保留新备注");
+    lib.bulk_one(&second,"trash",&json!({})).unwrap();
+    lib.commit().unwrap();
+    fs::remove_file(&index).unwrap();
+    let mut lib=dir.lib();
+    let trashed=lib.items.keys().find(|k|k.starts_with(TRASH)).unwrap().clone();
+    assert_eq!(lib.query(&q)["total"],1);
+    assert!(lib.items[&trashed].quick_id.is_some());
+    lib.bulk_one(&trashed,"purge",&json!({})).unwrap();
+    lib.commit().unwrap();
+    assert_eq!(dir.lib().groups.members("参考").len(),1);
+}
+
+#[test]
+fn group_sources_follow_edits_then_rebuild_after_missing_scan() {
+    let dir=Temp::new();
+    let mut lib=dir.lib();
+    let key=lib.save("","",sample(),false).unwrap();
+    lib.change_group(&json!({"action":"create","name":"常用","keys":[key]})).unwrap();
+    let changed=Mark{title:"新标题".into(),url:"https://example.org/edited".into(),..sample()};
+    let key=lib.save(&key,"",changed,false).unwrap();
+    lib.commit().unwrap();
+    let outside=Temp::new();
+    let temp=outside.0.join("temp.url");
+    fs::rename(dir.0.join(&key),&temp).unwrap();
+    fs::remove_file(dir.0.join(DATA).join("index.json")).unwrap();
+    assert!(dir.lib().items.is_empty());
+    assert_eq!(dir.lib().groups.members("常用").len(),1);
+    fs::create_dir(dir.0.join("新目录")).unwrap();
+    fs::rename(&temp,dir.0.join("新目录/重新命名.url")).unwrap();
+    let lib=dir.lib();
+    assert_eq!(lib.query(&json!({"view":"groups"}))["items"][0]["key"],"新目录/重新命名.url");
+    assert_eq!(crate::groups::for_extension(&dir.0).unwrap()[0]["links"][0]["url"],"https://example.org/edited");
+}

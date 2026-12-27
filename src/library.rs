@@ -103,6 +103,9 @@ impl Mark {
 // Reserved index keys never correspond to visible shortcuts. Persist them in
 // the same atomic write as live marks, so an interrupted scan cannot split IDs.
 const MISSING: &str = ".leafmark/missing/";
+pub(crate) fn missing_path(key:&str)->Option<&str>{
+    key.strip_prefix(MISSING)?.split_once('/').map(|(_,path)|path)
+}
 pub struct Library {
     missing: HashMap<String, Mark>,
     pub root: PathBuf,
@@ -168,6 +171,7 @@ impl Library {
             checked(&lib.root, ".leafmark/trash", false)?;
             lib.scan(".leafmark/trash", &mut cache, &mut discovered)?;
         }
+        lib.restore_group_sources(&mut cache);
         lib.reconcile_moves(cache, discovered);
         let order_file=data.join("folder-order.json");
         if order_file.try_exists()? {
@@ -182,6 +186,26 @@ impl Library {
         }
         lib.commit()?;
         Ok(lib)
+    }
+
+    fn restore_group_sources(&mut self, cache:&mut HashMap<String,Mark>) {
+        let mut known:std::collections::HashSet<_>=self.items.values().chain(cache.values())
+            .filter_map(|m|m.quick_id).collect();
+        for (id,path,url) in self.groups.recovery_sources(){
+            if !known.insert(id) {continue}
+            // Do not reattach a trashed member to a live copy of its URL.
+            if path.starts_with(TRASH){
+                if let Some(mark)=self.items.get_mut(path) {
+                    if mark.url==url && mark.quick_id.is_none(){mark.quick_id=Some(id);}
+                }
+                continue;
+            }
+            // A source without cached metadata carries identity only. The
+            // file scan supplies its current title, dates and other fields.
+            cache.insert(format!("{MISSING}{id}/{path}"),Mark {
+                quick_id:Some(id),url:url.to_owned(),..Default::default()
+            });
+        }
     }
 
     fn reconcile_moves(&mut self, cache: HashMap<String, Mark>, discovered: Vec<String>) {
@@ -212,8 +236,12 @@ impl Library {
                 sources.entry(signature(path,m)).and_modify(|v|*v=None).or_insert(Some(i));
             }
             let mut targets=HashMap::new();
-            for key in &fresh {
-                let sig=signature(key,&self.items[key]);
+            // A rebuilt index can already contain the shortcut, but lack its
+            // group ID. Include it in exact matching, never in stamp matching.
+            let discovered:std::collections::HashSet<_>=fresh.iter().collect();
+            for (key,mark) in &self.items {
+                if mark.quick_id.is_some() || (!exact && !discovered.contains(key)){continue}
+                let sig=signature(key,mark);
                 if sources.contains_key(&sig){
                     targets.entry(sig).and_modify(|v|*v=None).or_insert(Some(key.clone()));
                 }
@@ -225,6 +253,11 @@ impl Library {
                 if key.starts_with(TRASH)!=old_path.starts_with(TRASH){continue}
                 let item=self.items.get_mut(&key).unwrap();
                 let mut restored=std::mem::take(old);
+                if restored.bytes==0 || !discovered.contains(&key) {
+                    item.quick_id=restored.quick_id;
+                    matched.insert(key);
+                    continue;
+                }
                 if old_path.rsplit('/').next()!=key.rsplit('/').next(){
                     restored.title=item.title.clone();
                 }
@@ -355,6 +388,18 @@ impl Library {
         Ok(())
     }
     pub fn commit(&mut self) -> Result<()> {
+        if self.groups.error.is_none() {
+            let refs=self.groups.referenced_ids();
+            self.missing.retain(|_,m|m.quick_id.is_some_and(|id|refs.contains(&id)));
+            for m in self.items.values_mut(){
+                if m.quick_id.is_some_and(|id|!refs.contains(&id)){m.quick_id=None;}
+            }
+        }
+        self.write_index()?;
+        self.groups.sync(&self.root,&self.items,&self.missing)
+    }
+
+    pub(crate) fn write_index(&mut self) -> Result<()> {
         self.freq.clear();
         for (k, m) in &self.items {
             if !k.starts_with(TRASH) {
