@@ -6,11 +6,11 @@
 
 从 Chrome、Edge 或 Firefox 导入收藏，用彩色目录、标签和框选整理。把每天要用的网页排成磁贴，在浏览器扩展里也能直接打开。每个分类都是真实文件夹，每条书签都是 Windows `.url` 快捷方式，关掉览页也能用。
 
-[下载 Windows x64 版](https://github.com/HYouGuG/Lanyfolio/releases/latest) · [图文介绍](docs/软件介绍.md) · [使用教程](使用说明.txt) · [更新日志](更新日志.txt) · [隐私政策](PRIVACY.md) · [反馈问题](https://github.com/HYouGuG/Lanyfolio/issues)
+[**在线查看图文介绍 ↗**](https://hyougug.github.io/Lanyfolio/) · [下载 Windows x64 版](https://github.com/HYouGuG/Lanyfolio/releases/latest) · [使用教程](使用说明.txt) · [更新日志](更新日志.txt) · [隐私政策](PRIVACY.md) · [反馈问题](https://github.com/HYouGuG/Lanyfolio/issues)
 
-[![览页的彩色分类树和紧凑书签视图，点击查看完整图文介绍](docs/images/01-overview.png)](docs/软件介绍.md)
+[![览页的彩色分类树和紧凑书签视图，点击打开交互式图文介绍](docs/images/01-overview.png)](https://hyougug.github.io/Lanyfolio/)
 
-下载源码后，直接打开 `docs/index.html` 即可离线切换五种界面预览、放大配图。无需编译。
+点击封面打开介绍页，可以切换五种界面预览、放大配图。也可以[直接在 GitHub 阅读图文版](docs/软件介绍.md)，或下载主分支并打开 `docs/index.html` 离线查看。
 
 ## 开始使用
 
