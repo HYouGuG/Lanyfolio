@@ -696,8 +696,11 @@ document.addEventListener('contextmenu',e=>{
   e.preventDefault();
   if(dialog.open||busy)return;
   const card=e.target.closest('.card'),dir=e.target.closest('#folders button[data-folder]'),pt={left:e.clientX,bottom:e.clientY};
-  const head=e.target.closest('.group-head');
-  if(card){card.querySelector(".launch")?.remove();more(rows[card.dataset.index],pt);}else if(head)groupMenu(head.closest('[data-group]').dataset.group,pt);else if(dir)folderMenu(dir.dataset.folder,pt);else hide();
+  const panel=e.target.closest('.group-panel');
+  if(card){card.querySelector('.launch')?.remove();more(rows[card.dataset.index],pt);}
+  else if(panel)groupMenu(panel.dataset.group,pt);
+  else if(dir)folderMenu(dir.dataset.folder,pt);
+  else hide();
 });
 document.addEventListener('scroll',e=>{if(e.target!==menu)hide()},true);
 window.addEventListener('resize',()=>{

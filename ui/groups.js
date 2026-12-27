@@ -127,7 +127,7 @@ function groupMenu(name,anchor){
     if(sections.some(g=>g.name===name&&g.tiles)){
       items.push(['恢复紧凑排列','compact',()=>modal('恢复紧凑排列','<p>清除本组的自定义空位，按照书签顺序重新排列。磁贴大小不变。</p>','重新排列',()=>changeGroup('compactTiles',{group:name}))]);
     }
-    const col=$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
+    const col=$$('.group-panel').find(p=>p.dataset.group===name)?.parentElement;
     const i=col?[...col.children].findIndex(p=>p.dataset.group===name):-1;
     if(i>0)items.push(['向上移动','up',()=>saveTile(name,col,i-1)]);
     if(col&&i>=0&&i<col.children.length-1)items.push(['向下移动','lower',()=>saveTile(name,col,i+1)]);

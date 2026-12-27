@@ -409,3 +409,17 @@ test('Manual tile targets allow empty cells and same-size swaps, reject overlap 
   assert.ok(!valid(wide,3,5,all));
   assert.ok(!valid(wide,0,512,all));
 });
+
+test('Group menu locates the clicked panel, including empty groups and tile options',async()=>{
+  const panels=['常用','111'].map(group=>({dataset:{group}}));
+  for(const p of panels)p.parentElement={children:panels};
+  let labels;
+  const api=vm.runInNewContext(groups+"\nsections=[{name:'常用',tiles:true},{name:'111'}];({groupMenu,groupAction})",{
+    $:()=>panels[0],$$:()=>panels,popup:items=>{labels=items.map(x=>x[0])}
+  });
+  await api.groupAction({dataset:{groupAct:'menu'},closest:()=>panels[1]});
+  assert.ok(labels.includes('编辑分组')&&labels.includes('向上移动'));
+  assert.ok(!labels.includes('恢复紧凑排列'));
+  api.groupMenu('常用',{left:100,bottom:80});
+  assert.ok(labels.includes('恢复紧凑排列')&&labels.includes('向下移动'));
+});
