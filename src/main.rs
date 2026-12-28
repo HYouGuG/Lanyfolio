@@ -7,6 +7,8 @@ mod exchange;
 mod files;
 mod groups;
 mod icons;
+mod i18n;
+use i18n::Language;
 mod library;
 #[cfg(test)]
 mod tests;
@@ -27,6 +29,7 @@ enum Message {
     Response(String),
     Capture(Value),
     Window(String),
+    Language(Language),
     Done,
 }
 fn appdir() -> Result<PathBuf> {
@@ -53,6 +56,10 @@ fn appdir() -> Result<PathBuf> {
 }
 fn embedded_html() -> String {
     include_str!("../ui/index.html")
+        .replace("/*ENGLISH*/", &include_str!("../ui/en.json").replace('<', "\\u003c"))
+        .replace("/*I18N*/", include_str!("../ui/i18n.js"))
+        .replace("__GUIDE_EN__", &escape_document(include_str!("../docs/guide.en.txt")))
+        .replace("__CHANGES_EN__", &escape_document(include_str!("../docs/changes.en.txt")))
         .replace("/*STYLE*/", include_str!("../ui/style.css"))
         .replace("/*FOLDERS*/", include_str!("../ui/folders.js"))
         .replace("/*GROUPS*/", include_str!("../ui/groups.js"))
@@ -118,7 +125,7 @@ fn launch() -> Result<()> {
     if desktop::registered(){ let _=native::configure(true); }
     let window = WindowBuilder::new()
         .with_decorations(false)
-        .with_title("览页 Lanyfolio  ·  本地书签管理器")
+        .with_title(Language::read(&home).title())
         .with_window_icon(Icon::from_rgba(include_bytes!("../ui/mark.rgba").to_vec(), 64, 64).ok())
         .with_inner_size(LogicalSize::new(
             (size.width - 92.).clamp(820., 1240.),
@@ -155,6 +162,7 @@ fn launch() -> Result<()> {
             let Ok(req) = serde_json::from_str::<Value>(&raw) else {
                 continue;
             };
+            let previous = app.language;
             let result = if req["op"] == "fetchIcon" {
                 match app.icon_source(&req) {
                     Ok(site) => {
@@ -168,9 +176,12 @@ fn launch() -> Result<()> {
             } else {
                 app.dispatch(&req)
             };
+            if previous != app.language {
+                let _ = proxy.send_event(Message::Language(app.language));
+            }
             let reply = match result {
                 Ok(data) => json!({"id":req["id"],"data":data}),
-                Err(e) => json!({"id":req["id"],"error":e.to_string()}),
+                Err(e) => json!({"id":req["id"],"error":app.language.message(&e.to_string())}),
             };
             if proxy
                 .send_event(Message::Response(reply.to_string()))
@@ -239,6 +250,7 @@ fn launch() -> Result<()> {
                 window.set_visible(false);
                 let _ = stop.send(None);
             }
+            Event::UserEvent(Message::Language(language)) => window.set_title(language.title()),
             Event::UserEvent(Message::Window(cmd))=>{
                 use tao::window::ResizeDirection::*;
                 match cmd.as_str(){
@@ -285,9 +297,10 @@ fn main() {
         return;
     }
     if let Err(e) = launch() {
+        let lang = appdir().map(|home| Language::read(&home)).unwrap_or_default();
         rfd::MessageDialog::new()
-            .set_title("览页")
-            .set_description(format!("无法启动或接收书签。\n{e}"))
+            .set_title(lang.tr("览页"))
+            .set_description(format!("{}\n{}", lang.tr("无法启动或接收书签。"), lang.tr(&e.to_string())))
             .set_level(rfd::MessageLevel::Error)
             .show();
     }

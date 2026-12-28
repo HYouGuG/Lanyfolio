@@ -1,5 +1,5 @@
 use crate::{
-    exchange, icons,
+    exchange, icons, i18n::Language,
     files::*,
     library::{text, Library, Mark},
 };
@@ -96,6 +96,7 @@ fn view_mode(value: &str) -> &'static str {
 }
 
 pub struct App {
+    pub(crate) language: Language,
     browsers: Vec<crate::browsers::Browser>,
     appearance: PathBuf,
     config: PathBuf,
@@ -107,6 +108,7 @@ impl App {
     pub fn new(home: &Path) -> Self {
         Self {
             browsers: Vec::new(),
+            language: Language::read(home),
             appearance: home.join("appearance.json"),
             config: home.join("library.json"),
             view: home.join("view.txt"),
@@ -115,7 +117,15 @@ impl App {
         }
     }
     fn state(&self) -> Value {
-        json!({"library":self.lib.as_ref().map(Library::summary),"registered":registered(),
+        let library = self.lib.as_ref().map(|lib| {
+            let mut data = lib.summary();
+            data["warning"] = json!(self.language.warning(&lib.warning));
+            if let Some(err) = &lib.groups.error {
+                data["groupError"] = json!(self.language.message(err));
+            }
+            data
+        });
+        json!({"library":library,"registered":registered(),
             "autoIcons":fs::read_to_string(&self.auto_icons).is_ok_and(|v|v=="on"),
             "mode":view_mode(&fs::read_to_string(&self.view).unwrap_or_default())})
     }
@@ -130,6 +140,7 @@ impl App {
         Ok(url)
     }
     pub fn dispatch(&mut self, req: &Value) -> Result<Value> {
+        let lang = self.language;
         let op = text(req, "op");
         match op {
             "browsers" => {
@@ -147,41 +158,49 @@ impl App {
                 return Ok(Value::Null);
             }
             "exportSettings" => {
-                let Some(path)=FileDialog::new().set_title("导出显示设置").add_filter("JSON",&["json"])
+                let Some(path)=FileDialog::new().set_title(lang.tr("导出显示设置")).add_filter("JSON",&["json"])
                     .set_file_name("Lanyfolio-settings.json").save_file() else{return Ok(Value::Null)};
                 if !path.extension().is_some_and(|s|s.eq_ignore_ascii_case("json")){return Err("请选择 JSON 文件".into())}
                 let prefs=self.dispatch(&json!({"op":"appearance"}))?;
                 let mode=view_mode(&fs::read_to_string(&self.view).unwrap_or_default());
                 let data=json!({"format":"lanyfolio-settings-1","width":prefs["width"].as_u64().unwrap_or(0),
-                    "dark":req["dark"]==true,"mode":mode,
+                    "dark":req["dark"]==true,"mode":mode,"language":lang.code(),
                     "hideUrls":prefs["hideUrls"]==true,"highlightDomains":prefs["highlightDomains"]!=false});
                 atomic(&path,&serde_json::to_vec_pretty(&data)?,true)?;
                 return Ok(json!(true));
             }
             "importSettings" => {
-                let Some(path)=FileDialog::new().set_title("导入显示设置").add_filter("JSON",&["json"])
+                let Some(path)=FileDialog::new().set_title(lang.tr("导入显示设置")).add_filter("JSON",&["json"])
                     .pick_file() else{return Ok(Value::Null)};
                 if path.metadata()?.len()>8192 {return Err("设置文件过大".into())}
-                let prefs:Value=serde_json::from_slice(&fs::read(path)?)?;
+                let mut prefs:Value=serde_json::from_slice(&fs::read(path)?)?;
+                // Earlier backups omit language. Unknown locales keep the current choice.
+                if !prefs.is_object() { return Err("无法识别显示设置".into()) }
+                prefs["language"] = json!(Language::parse(&prefs["language"]).unwrap_or(lang).code());
                 let mode=text(&prefs,"mode");
                 if prefs["format"]!="lanyfolio-settings-1" || !prefs["dark"].is_boolean()
                     || !prefs["width"].as_u64().is_some_and(|n|n==0||(205..=520).contains(&n))
                     || ["hideUrls","highlightDomains"].iter().any(|k|prefs.get(*k).is_some_and(|v|!v.is_boolean()))
                     || view_mode(mode)!=mode {return Err("无法识别显示设置".into())}
-                self.dispatch(&json!({"op":"appearance","width":prefs["width"],"dark":prefs["dark"],
+                self.dispatch(&json!({"op":"appearance","language":prefs["language"],"width":prefs["width"],"dark":prefs["dark"],
                     "hideUrls":prefs["hideUrls"],"highlightDomains":prefs["highlightDomains"]}))?;
                 atomic(&self.view,mode.as_bytes(),true)?;
                 return Ok(prefs);
             }
             "appearance" => {
                 if let Some(width)=req["width"].as_u64(){
-                    let prefs=json!({"width":width.min(520),"dark":req["dark"]==true,
+                    let language = Language::parse(&req["language"]).unwrap_or(lang);
+                    let prefs=json!({"language":language.code(),"width":width.min(520),"dark":req["dark"]==true,
                         "hideUrls":req["hideUrls"]==true,"highlightDomains":req["highlightDomains"]!=false});
                     atomic(&self.appearance,&serde_json::to_vec(&prefs)?,true)?;
+                    self.language = language;
                     return Ok(prefs);
                 }
-                return Ok(fs::read(&self.appearance).ok()
-                    .and_then(|v|serde_json::from_slice(&v).ok()).unwrap_or(json!({})));
+                let mut prefs = fs::read(&self.appearance).ok()
+                    .and_then(|v| serde_json::from_slice::<Value>(&v).ok())
+                    .filter(Value::is_object).unwrap_or(json!({}));
+                prefs["language"] = json!(lang.code());
+                return Ok(prefs);
             }
             "init" => {
                 if self.lib.is_none() && self.config.try_exists()? {
@@ -191,7 +210,7 @@ impl App {
                 return Ok(self.state());
             }
             "choose" => {
-                let mut dialog = FileDialog::new().set_title("选择一个本地文件夹作为书签库");
+                let mut dialog = FileDialog::new().set_title(lang.tr("选择一个本地文件夹作为书签库"));
                 if let Some(lib) = self.lib.as_ref() {
                     dialog = dialog.set_directory(&lib.root)
                 }
@@ -277,9 +296,9 @@ impl App {
             }
             "export" => {
                 if let Some(path) = FileDialog::new()
-                    .set_title("导出浏览器书签")
+                    .set_title(lang.tr("导出浏览器书签"))
                     .add_filter("HTML", &["html"])
-                    .set_file_name("览页书签.html")
+                    .set_file_name(lang.tr("览页书签.html"))
                     .save_file()
                 {
                     if !path.extension().is_some_and(|e| {
@@ -287,8 +306,8 @@ impl App {
                     }) {
                         return Err("导出文件需要使用 .html 扩展名".into());
                     }
-                    atomic(&path, exchange::export(lib).as_bytes(), true)?;
-                    return Ok(json!("已导出 HTML 书签"));
+                    atomic(&path, exchange::export(lib, lang).as_bytes(), true)?;
+                    return Ok(json!(lang.tr("已导出 HTML 书签")));
                 }
                 return Ok(Value::Null);
             }
@@ -324,7 +343,11 @@ impl App {
                 let mut done = 0;
                 for k in &keys {
                     if let Err(e) = lib.bulk_one(k, text(req, "action"), req) {
-                        return Err(format!("已完成 {done} 项，后续操作停止。{e}").into());
+                        let message = match lang {
+                            Language::English => format!("Completed {done} before stopping. {}", lang.tr(&e.to_string())),
+                            Language::Chinese => format!("已完成 {done} 项，后续操作停止。{e}"),
+                        };
+                        return Err(message.into());
                     }
                     done += 1;
                 }
@@ -337,7 +360,7 @@ impl App {
             )?)),
             "import" => {
                 let Some(path) = FileDialog::new()
-                    .set_title("导入浏览器书签")
+                    .set_title(lang.tr("导入浏览器书签"))
                     .add_filter("HTML", &["html", "htm"])
                     .pick_file()
                 else {

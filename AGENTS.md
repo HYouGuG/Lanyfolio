@@ -26,6 +26,9 @@
 | HTML 导入导出、图标、浏览器及用户配置 | `src/exchange.rs`、`src/icons.rs`、`src/browsers.rs` |
 | 桌面界面、事件与显示偏好 | `ui/index.html`、`ui/style.css`、`ui/app.js`、`ui/display.js` |
 | 扩展弹窗、本机通信、分组输出 | `extension/manifest.json`、`extension/popup.html`、`extension/popup.js`、`src/native.rs`、`src/groups.rs` 的 `for_extension` |
+| 中英文界面和帮助 | `ui/i18n.js`、`ui/en.json`、`src/i18n.rs`、`docs/guide.en.txt`、`docs/changes.en.txt`、`extension/_locales/` |
+
+新增界面文案时用 `tr` 翻译应用自身的文本，动态值用占位符传入。不要翻译用户输入或修改路径。同步检查中英文、扩展弹窗、离线帮助和窄窗口。
 
 桌面端使用 Rust、Tao、Wry 和 WebView2。前端为原生 HTML、CSS 和 JavaScript，随程序编译嵌入。修改界面、使用说明或更新日志后需重新编译。调整 `window.ipc.postMessage` 的操作名、参数或返回值时，同时检查 Rust 处理端、前端调用和错误提示。
 
@@ -64,5 +67,5 @@ cargo test --release --locked --offline
 
 1. 使用 `vX.Y.Z` 标签。首个公开版为 `v0.1.0`，商店扩展从桌面端 `v0.1.1` 起兼容。未决定正式发布 1.0 前沿用 0.x。普通开发提交不自动升级版本。
 2. 同步 `Cargo.toml`、`Cargo.lock` 中自身包的版本、扩展的 `version` 与 `version_name`、使用说明、更新日志、README 和 `docs/` 相关页面。保留旧版历史和实际最低兼容版本。离线文档按 `【章节标题】` 分段，更新日志首章用 `【vX.Y.Z　标题】`，版本与标题间为全角空格。
-3. 桌面包用 `.\package.ps1`，缓存齐全可加 `-Offline`，用 `-OutputDirectory` 指定独立的测试输出目录。商店包用 `.\tools\package-extension.ps1`，输出到 `dist/store/v<版本>/`。脚本仅在商店包中移除公钥并生成 `zh_CN` 语言文件。
+3. 桌面包用 `.\package.ps1`，缓存齐全可加 `-Offline`。商店包用 `.\tools\package-extension.ps1`，默认输出到 `dist/store/v<版本>/`。两者都打包 `zh_CN` 和 `en` 语言文件，仅商店包移除公钥。开发验证时用 `-OutputDirectory` 指定独立的测试输出目录。
 4. 核对包内文件、第三方许可、对应源码和 SHA-256。保留旧版标签和附件。公开介绍页源文件为 `docs/index.html`，图文版为 `docs/软件介绍.md`。送审前确保兼容的桌面端已可下载，分别记录两家商店的审核和上架结果。

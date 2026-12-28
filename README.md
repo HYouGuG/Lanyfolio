@@ -14,6 +14,10 @@
 
 ## 开始使用
 
+**开发分支新增中英文切换。** 在欢迎页点「English」，或进入「软件设置 → 界面语言」。已连接的扩展在重新打开或刷新时跟随桌面端。此功能尚未包含在 v0.1.1 发布包中。
+
+**English (development build)** — Select **English** on the welcome screen or choose **软件设置 → 界面语言 → English**. See the [English guide](docs/guide.en.txt).
+
 1. 在[发布页](https://github.com/HYouGuG/Lanyfolio/releases/latest) 下载文件名以 `Windows-x64.zip` 结尾的压缩包并完整解压。需要 Windows x64 和 Microsoft Edge WebView2 运行时。GitHub 的 Source code 压缩包供自行编译使用。
 2. 运行 `览页.exe`，选择一个专用书签目录。首次试用可选空目录。已有库请先备份。
 3. 在主界面按 **Ctrl + N** 保存网址，或在「软件设置 → 浏览器书签」导入浏览器导出的 HTML。

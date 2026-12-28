@@ -1,0 +1,55 @@
+Lanyfolio · Release notes
+
+【v0.1.1  Browser store compatibility】
+The desktop app now accepts the Chrome Web Store and Edge Add-ons extension IDs as well as the bundled unpacked extension. Enable only one copy per profile. The store package declares Simplified Chinese explicitly.
+
+Exit the old version and extract the complete new package. If the program moves, enable browser integration again. Your library can stay where it is.
+
+【v0.1.0  First public release】
+The Windows x64 desktop app and unpacked extension were released under GPL-3.0-only. Organize local .url shortcuts in folders, exchange HTML bookmarks, search, filter, inspect duplicates, select multiple items and restore from trash.
+
+Quick groups combine bookmarks across folders. Arrange lists and tiles, resize icons and leave gaps. Choose browsers and profiles on hover or by dropping a bookmark onto an icon. The extension opens grouped links and sends save requests to the desktop app.
+
+The package includes an offline guide, release notes and third-party notices. Back up the entire library before upgrading. Keep the app separate from the library.
+
+【v0.0.14  Group menus】
+Fixed the group menu and added access from empty areas of a group.
+
+【v0.0.13  Tile gaps】
+Place tiles in specific cells, swap equal sizes or pack them together. The extension preserves gaps.
+
+【v0.0.12  Browser drop targets】
+Added a browser bar, profile ordering and extension tiles.
+
+【v0.0.11  Tile groups】
+Added icon-only groups with four independent tile sizes.
+
+【v0.0.10  URL display】
+Reduced domain emphasis and added independent URL and highlighting controls.
+
+【v0.0.9  Group columns】
+Groups can move between columns. Desktop groups stay open. Simplified the extension and moved folder arrows.
+
+【v0.0.8  Organization and appearance】
+Added a folder picker, stable colors, in-group sorting, drag selection and icon fetching for new bookmarks. Simplified Settings.
+
+【v0.0.7  Group maintenance】
+Saved recovery information separately and cleaned up broken references.
+
+【v0.0.6  Folder changes】
+Recover group links by unique full URL after reorganizing folders.
+
+【v0.0.5  Folder dragging】
+Added sibling sorting and confirmation before changing parent folders.
+
+【v0.0.4  Window and version】
+Fixed version display and window button alignment.
+
+【v0.0.3  Group recovery】
+Preserved links to temporarily missing files. Simplified browser selection and the extension.
+
+【v0.0.2  Browser integration】
+Added profile detection, native messaging, window controls and display settings.
+
+【v0.0.1  Initial testing】
+First internal version of the local Windows bookmark manager, quick groups and extension.

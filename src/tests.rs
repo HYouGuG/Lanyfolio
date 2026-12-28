@@ -91,6 +91,54 @@ fn explorer_moves_and_renames() {
     assert_eq!(moved.query(&json!({"q":"更新标题 笔记"}))["total"], 1);
 }
 #[test]
+fn language_persists_across_restarts_and_legacy_settings() {
+    use crate::{desktop::App, Language};
+    let home = Temp::new();
+    let path = home.0.join("appearance.json");
+    fs::write(&path, br#"{"width":240,"dark":true}"#).unwrap();
+    let mut app = App::new(&home.0);
+    let read = json!({"op":"appearance"});
+    assert_eq!(app.dispatch(&read).unwrap()["language"], "zh-CN");
+    let mut prefs = json!({"op":"appearance","language":"en","width":240,"dark":true,
+        "hideUrls":true,"highlightDomains":false});
+    let saved = app.dispatch(&prefs).unwrap();
+    assert_eq!(saved["language"], "en");
+    let mut app = App::new(&home.0);
+    assert_eq!(app.dispatch(&read).unwrap(), saved);
+    assert_eq!(app.language.title(), "Lanyfolio · Local bookmark manager");
+    assert_eq!(app.language.tr("书签不存在，请刷新"), "Bookmark not found. Refresh to continue.");
+    prefs.as_object_mut().unwrap().remove("language");
+    assert_eq!(app.dispatch(&prefs).unwrap(), saved);
+    prefs["language"] = json!("not-a-locale");
+    assert_eq!(app.dispatch(&prefs).unwrap(), saved);
+    prefs["language"] = json!("zh-CN");
+    app.dispatch(&prefs).unwrap();
+    assert_eq!(Language::read(&home.0), Language::Chinese);
+    assert!(!home.0.join("library.json").exists());
+}
+
+#[test]
+fn translated_messages_and_exports_preserve_user_text() {
+    let lang = crate::Language::English;
+    let dir = Temp::new();
+    let mut lib = dir.lib();
+    let mut item = sample();
+    item.title = "览页书签".into();
+    item.note = "软件设置".into();
+    lib.save("", "", item, false).unwrap();
+    let html = exchange::export(&lib, lang);
+    assert!(html.contains("<TITLE>Lanyfolio bookmarks</TITLE>"));
+    assert!(html.contains(">览页书签</A>") && html.contains("DATA-NOTE=\"软件设置\""));
+    assert_eq!(lang.message("常用分组读取失败，原文件已保留。存在同名分组"),
+        "Couldn’t read quick groups. The original file was kept. Duplicate group name.");
+    let page = crate::embedded_html();
+    assert!(page.contains("01  Your first library"));
+    for token in ["__GUIDE_EN__", "__CHANGES_EN__", "/*ENGLISH*/", "/*I18N*/"] {
+        assert!(!page.contains(token));
+    }
+}
+
+#[test]
 fn desktop_commands() {
     let p = Temp::new();
     let home = Temp::new();
@@ -440,7 +488,7 @@ fn html_exchange() {
     let mut l = p.lib();
     l.folder("create", "", "图片 & 设计").unwrap();
     l.save("", "图片 & 设计", sample(), false).unwrap();
-    let html = exchange::export(&l);
+    let html = exchange::export(&l, crate::Language::Chinese);
     let q = Temp::new();
     let mut dst = q.lib();
     exchange::import(&mut dst, &html).unwrap();

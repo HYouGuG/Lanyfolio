@@ -11,6 +11,8 @@
 body{width:350px;margin:0;padding:12px;color:var(--ink);background:var(--paper);font:13px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}
 header,h3,summary,#groups a,#manual,#refresh,#send{display:flex;align-items:center;gap:8px}
 header{font-size:16px;font-weight:650}
+html:lang(en) header b{font-weight:650}
+html:lang(en) header small{display:none}
 header small{font-size:12px;font-weight:400;color:var(--muted);margin-left:-4px}
 section,details{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 section{background:var(--surface);margin:8px 0 6px;padding:7px 10px}
@@ -56,12 +58,12 @@ details>small{margin:4px;padding:5px;border-radius:7px;text-align:center;backgro
 </style>
 </head>
 <body>
-<header><img src="icon32.png" width="27" height="27" alt="">览页<small>Lanyfolio</small></header>
+<header><img src="icon32.png" width="27" height="27" alt=""><b>览页</b><small>Lanyfolio</small></header>
 <section><strong id="title">正在获取当前网页…</strong></section>
 <a id="send" hidden>在览页中保存</a>
 <form id="manual" hidden><input type="url" required placeholder="粘贴 http 或 https 网址" aria-label="网址"><button>继续</button></form>
 <p id="help"></p>
-<h3>常用分组<span id="count"></span><button id="refresh"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/></svg>刷新</button></h3>
+<h3><span id="groupLabel">常用分组</span><span id="count"></span><button id="refresh"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/></svg><span>刷新</span></button></h3>
 <div id="groups">正在连接览页…</div>
 <script src="popup.js"></script>
 </body>

@@ -85,6 +85,15 @@ function searchUI(){
   const on=input.value.length>0;
   $('.search button').hidden=!on;$('.search kbd').hidden=on;
 }
+function searchHint(){
+  const grouped=view==='groups';
+  const full=grouped?tr('搜索常用分组或组内书签'):tr('搜索标题、网址、标签或备注');
+  const width=input.clientWidth;
+  const short=grouped?tr('搜索分组'):tr('搜索书签');
+  input.placeholder=width<125?tr('搜索'):width<230?short:full;
+  input.setAttribute('aria-label',full);
+  input.title=full;
+}
 function reset(v='all',dir='',only=false){
   directOnly=v==='folder'&&only;
   resetGroups();
@@ -93,13 +102,13 @@ function reset(v='all',dir='',only=false){
 }
 function sidebar(){
   const counts={all:0,recent:2,inbox:3,duplicates:4,trash:5};
-  const nav=names=>names.map(v=>views.find(a=>a[0]===v)).map(([v,name,icon])=>`<button class="${v===view?'current':''}" data-view="${v}" ${v==='inbox'?'data-folder=""':''}>${ico(icon)}${name}<span class="num">${v==='groups'?lib.groups.length:lib.counts[counts[v]]}</span></button>`).join('');
+  const nav=names=>names.map(v=>views.find(a=>a[0]===v)).map(([v,name,icon])=>`<button class="${v===view?'current':''}" data-view="${v}" ${v==='inbox'?'data-folder=""':''}>${ico(icon)}${tr(name)}<span class="num">${v==='groups'?lib.groups.length:lib.counts[counts[v]]}</span></button>`).join('');
   $('#nav').innerHTML=nav(['groups','recent','duplicates','trash']);
   $('#folderNav').innerHTML=nav(['all','inbox']);
   drawFolders();
   $('#connected').classList.toggle('on',registered);
   $('#path').innerHTML=ico('folder')+`<span class="clip">${h(lib.root)}</span>`;
-  $('#path').title='打开书签文件夹\n'+lib.root;
+  $('#path').title=tr('打开书签文件夹')+'\n'+lib.root;
 }
 function useState(data){
   if(!data)return;
@@ -125,18 +134,18 @@ async function query(keep=false){
   const data=await request('query',{view,folder,directOnly,tag,sort,page,q:input.value.trim(),...(grouped?groupQuery():{})});
   if(ticket!==queryId)return;
   rows=data.items;total=data.total;page=data.page;cachedIcons=data.icons||{};
-  input.placeholder=grouped?'搜索常用分组或组内书签':'搜索标题、网址、标签或备注';
+  searchHint();
   $('#groupTools').hidden=!grouped;
   $('#browserDock').hidden=!grouped||!browserApps.length;
   $('#multi').hidden=$('[data-act=sort]').hidden=$('.switch').hidden=grouped;
-  $('#total').textContent=total.toLocaleString();
-  $('#tagTitle').textContent=tag||'标签';
+  $('#total').textContent=total.toLocaleString(language);
+  $('#tagTitle').textContent=tag||tr('标签');
   $('[data-act=filter]').classList.toggle('active',!!tag);
   $('[data-act=filter]').hidden=grouped||view==='trash';
-  $('#sortTitle').textContent=sorts[sort];
-  showHeading(folder||views.find(v=>v[0]===view)[1]);
+  $('#sortTitle').textContent=tr(sorts[sort]);
+  showHeading(folder||tr(views.find(v=>v[0]===view)[1]));
   const pages=Math.ceil(total/data.size);
-  $('#pager').innerHTML=pages>1?`<button data-act="prev" ${page?'':'disabled'}>${ico('left')}</button><input value="${page+1}" aria-label="跳转页码" id="goto" inputmode="numeric"> / ${pages}<button data-act="next" ${page+1<pages?'':'disabled'}>${ico('right')}</button>`:`共 ${total.toLocaleString()} 条书签`;
+  $('#pager').innerHTML=pages>1?`<button aria-label="${tr('上一页')}" data-act="prev" ${page?'':'disabled'}>${ico('left')}</button><input value="${page+1}" aria-label="${tr('跳转页码')}" id="goto" inputmode="numeric"> / ${pages}<button aria-label="${tr('下一页')}" data-act="next" ${page+1<pages?'':'disabled'}>${ico('right')}</button>`:tr('共 {0} 条书签',total);
   groupObserver?.disconnect();
   if(grouped)renderGroups(data.groups);
   else render();
@@ -155,8 +164,9 @@ function updateIconButton(){
   const btn=$('#pageIcons'),p=iconProgress;
   btn.disabled=!!p||!iconTargets().length;
   btn.setAttribute('aria-busy',String(!!p));
-  btn.querySelector('span').textContent=p?`更新中 ${p.done}/${p.total}`:'更新网站图标';
-  btn.title=p?`正在更新网站图标（${p.done}/${p.total}）`:'联网更新本页网站图标';
+  btn.querySelector('span').textContent=p?tr('更新中 {0}/{1}',p.done,p.total):tr('更新网站图标');
+  btn.title=p?tr('正在更新网站图标（{0}/{1}）',p.done,p.total):tr('联网更新本页网站图标');
+  btn.setAttribute('aria-label',btn.title);
 }
 function iconImage(host){
   const src=host&&cachedIcons[host];
@@ -181,14 +191,14 @@ async function iconPng(src){
   img.src=src;
   await img.decode();
   const w=img.naturalWidth,h=img.naturalHeight;
-  if(!w||!h||Math.max(w,h)>4096)throw Error('图标尺寸无效');
+  if(!w||!h||Math.max(w,h)>4096)throw Error(tr('图标尺寸无效'));
   const canvas=document.createElement('canvas');
   const size=src.startsWith('data:image/svg')?96:Math.max(16,Math.min(96,Math.max(w,h)));
   canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'),scale=size/Math.max(w,h);
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(img,(size-w*scale)/2,(size-h*scale)/2,w*scale,h*scale);
-  if(!ctx.getImageData(0,0,size,size).data.some((v,i)=>i%4===3&&v))throw Error('图标为空');
+  if(!ctx.getImageData(0,0,size,size).data.some((v,i)=>i%4===3&&v))throw Error(tr('图标为空'));
   return canvas.toDataURL('image/png');
 }
 function fetchIcon(row,root){
@@ -216,9 +226,9 @@ async function updateIcon(row){
   if(iconJobs.has(iconKey(root,row.iconHost)))return;
   try{
     await fetchIcon(row,root);
-    if(lib?.root===root)toast('已更新网站图标 · '+row.iconHost);
+    if(lib?.root===root)toast(tr('已更新网站图标')+' · '+row.iconHost);
   }catch{
-    if(lib?.root===root)toast('网站图标更新失败，已保留原图标');
+    if(lib?.root===root)toast(tr('网站图标更新失败，已保留原图标'));
   }
 }
 async function refreshIcons(automatic=false){
@@ -241,15 +251,16 @@ async function refreshIcons(automatic=false){
   finally{
     if(!automatic){
       iconProgress=null;updateIconButton();
-      if(lib?.root===root)toast(`已更新 ${progress.done-progress.failed} 个网站图标`+
-        (progress.failed?`，${progress.failed} 个未能更新，已保留原图标`:''));
+      if(lib?.root===root)toast(tr('已更新 {0} 个网站图标',progress.done-progress.failed)+
+        (progress.failed?tr('，{0} 个未能更新，已保留原图标',progress.failed):''));
     }
   }
 }
 function shortDate(t){
-  if(!t)return '尚未访问';
+  if(!t)return tr('尚未访问');
   const d=new Date(t),now=new Date();
-  if(d.toDateString()===now.toDateString())return '今天';
+  if(d.toDateString()===now.toDateString())return tr('今天');
+  if(language==='en')return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'});
   return (d.getFullYear()!==now.getFullYear()?d.getFullYear()+'/':'')+(d.getMonth()+1)+'/'+d.getDate();
 }
 // Highlight the host suffix only. A matching path or query is still plain text.
@@ -265,27 +276,27 @@ function highlightDomain(text,domain){
 }
 function card({key,folder:dir,domain,item:m,iconHost},i){
   let site;try{site=new URL(m.url).hostname.replace(/^www\./,'')}catch{site='?'}
-  if(m.url.startsWith('file:///'))site='本地网页';
-  if(m.url.startsWith('edge://'))site='Edge 内部页面';
+  if(m.url.startsWith('file:///'))site=tr('本地网页');
+  if(m.url.startsWith('edge://'))site=tr('Edge 内部页面');
   const trash=view==='trash',grouped=view==='groups',compact=grouped||mode==='compact';
   const primary=multi?`<div class="box">${selected.has(key)?'✓':''}</div>`:
-    trash?`<button data-act="restore" class="icon" title="恢复">${ico('restore')}</button>`:
+    trash?`<button data-act="restore" class="icon" title="${tr('恢复')}">${ico('restore')}</button>`:
     '';
   const style=folderStyle(dir);
   const header=`<article tabindex="0" role="button" class="card ${selected.has(key)?'selected':''}${style?' filed':''}"${style} data-index="${i}" draggable="${!trash}">
-    <div class="line">${grouped?'<span class="grip-dots" title="拖动调整组内顺序"></span>':''}${iconTile(iconHost)}
+    <div class="line">${grouped?`<span class="grip-dots" title="${tr('拖动调整组内顺序')}"></span>`:''}${iconTile(iconHost)}
     <div class="info"><div class="name clip">${h(m.title)}</div><div class="site clip">${highlightDomain(!grouped&&mode==='list'?m.url:site,domain)}</div></div>
     ${primary}</div>`;
   if(compact)return header+'</article>';
   const category=dir.split('/').at(-1);
   const profile=/^Edge · 用户配置 (\d+)\//.exec(dir)?.[1];
-  const folderLabel=profile?'配置 '+profile+' · '+category:dir.replaceAll('/',' › ');
+  const folderLabel=profile?tr('配置')+' '+profile+' · '+category:dir.replaceAll('/',' › ');
   const time=sort==='last'?m.last:trash?Number(key.split('/')[2]):m.added;
   const pills=m.tags.slice(0,3).map(t=>`<button class="pill" style="${color(t)}" data-tag="${h(t)}" title="${h(t)}"><span>${h(t)}</span></button>`).join('');
   return `${header}
-    <div class="meta"${!pills&&!m.note&&mode!=='list'?' data-url-only':''}>${pills}${m.tags.length>3?`<span class="hint">+${m.tags.length-3}</span>`:''}${!pills?`<span class="note clip">${m.note?h(m.note):mode==='list'?(m.visits?'访问 '+m.visits+' 次':'尚未访问'):highlightDomain(m.url,domain)}</span>`:''}</div>
-    <div class="card-bottom">${ico(dir?'folder':'inbox')}<span class="clip" >${h(folderLabel||'未分类')}</span>
-    <time >${sort==='popular'?m.visits+' 次':shortDate(time)}</time>
+    <div class="meta"${!pills&&!m.note&&mode!=='list'?' data-url-only':''}>${pills}${m.tags.length>3?`<span class="hint">+${m.tags.length-3}</span>`:''}${!pills?`<span class="note clip">${m.note?h(m.note):mode==='list'?(m.visits?tr('访问 {0} 次',m.visits):tr('尚未访问')):highlightDomain(m.url,domain)}</span>`:''}</div>
+    <div class="card-bottom">${ico(dir?'folder':'inbox')}<span class="clip" >${h(folderLabel||tr('未分类'))}</span>
+    <time >${sort==='popular'?tr('访问 {0} 次',m.visits):shortDate(time)}</time>
     </div></article>`;
 }
 function render(){
@@ -297,13 +308,13 @@ function render(){
   $('#multi').classList.toggle('active',multi);
   if(!rows.length){
     const filter=!!tag||input.value.trim();
-    const info=filter?['没有匹配的书签','试试更短的关键词，或清除当前筛选。','search']:({
-      recent:['还没有访问记录','从览页打开的网页会按访问时间排列在这里。','clock'],
-      duplicates:['没有重复网址','相同网址的书签会在这里并排显示。','copy'],
-      trash:['回收站是空的','删除的书签会保留在这里，直到你决定永久删除。','trash'],
-      inbox:['没有未分类的书签','放在书签库根目录的快捷方式会出现在这里。','inbox']
-    })[view]||['从第一条书签开始','添加一个网址，或导入浏览器导出的 HTML 书签文件。','book'];
-    content.innerHTML=`<div class="empty"><div class="empty-mark">${ico(info[2])}</div><h3>${info[0]}</h3><p>${info[1]}</p><div class="line">${filter?'<button class="primary" data-act="reset">清除筛选</button>':['folder','all','inbox'].includes(view)?`<button class="primary" data-act="new">${ico('plus')}添加书签</button><button class="outline" data-act="import">${ico('import')}导入书签</button>`:''}</div></div>`;
+    const info=filter?[tr('没有匹配的书签'),tr('试试更短的关键词，或清除当前筛选。'),'search']:({
+      recent:[tr('还没有访问记录'),tr('从览页打开的网页会按访问时间排列在这里。'),'clock'],
+      duplicates:[tr('没有重复网址'),tr('相同网址的书签会在这里并排显示。'),'copy'],
+      trash:[tr('回收站是空的'),tr('删除的书签会保留在这里，直到你决定永久删除。'),'trash'],
+      inbox:[tr('没有未分类的书签'),tr('放在书签库根目录的快捷方式会出现在这里。'),'inbox']
+    })[view]||[tr('从第一条书签开始'),tr('添加一个网址，或导入浏览器导出的 HTML 书签文件。'),'book'];
+    content.innerHTML=`<div class="empty"><div class="empty-mark">${ico(info[2])}</div><h3>${info[0]}</h3><p>${info[1]}</p><div class="line">${filter?`<button class="primary" data-act="reset">${tr('清除筛选')}</button>`:['folder','all','inbox'].includes(view)?`<button class="primary" data-act="new">${ico('plus')}${tr('添加书签')}</button><button class="outline" data-act="import">${ico('import')}${tr('导入书签')}</button>`:''}</div></div>`;
   }else{
     const layout=mode==='list'?'rows':mode==='compact'?'cards compact':'cards';
     content.innerHTML=`<div class="${layout}">${rows.map(card).join('')}</div>`;
@@ -321,8 +332,8 @@ function switchView(next){
 }
 function batchUI(){
   const bar=$('#batch');bar.hidden=!multi;if(!multi)return;
-  const actions=view==='trash'?[['restore','恢复'],['purge','永久删除']]:[['group','常用分组'],['move','移动'],['tag','加标签'],['trash','删除']];
-  bar.innerHTML=`<button data-act="select">全选本页</button><span>已选 ${selected.size} 项</span><div class="fill"></div>${actions.map(([a,n])=>`<button class="${['purge','trash'].includes(a)?'danger':''}" data-bulk="${a}" ${selected.size?'':'disabled'}>${n}</button>`).join('')}<button data-act="multi" title="退出批量管理">${ico('x')}</button>`;
+  const actions=view==='trash'?[['restore',tr('恢复')],['purge',tr('永久删除')]]:[['group',tr('常用分组')],['move',tr('移动')],['tag',tr('加标签')],['trash',tr('删除')]];
+  bar.innerHTML=`<button data-act="select">${tr('全选本页')}</button><span>${tr('已选 {0} 项',selected.size)}</span><div class="fill"></div>${actions.map(([a,n])=>`<button class="${['purge','trash'].includes(a)?'danger':''}" data-bulk="${a}" ${selected.size?'':'disabled'}>${n}</button>`).join('')}<button data-act="multi" title="${tr('退出批量管理')}">${ico('x')}</button>`;
 }
 
 function button(act,label,icon,cls='outline'){
@@ -331,7 +342,7 @@ function button(act,label,icon,cls='outline'){
 function hide(){menu.hidden=true}
 function popup(items,target){
   menuActions=items;
-  menu.innerHTML=items.map(([name,icon,fn,cls],i)=>`<button class="${cls||''}" data-menu="${i}">${ico(icon)}<span class="clip">${h(name)}</span></button>`).join('')||'<div class="hint">暂无可用标签</div>';
+  menu.innerHTML=items.map(([name,icon,fn,cls],i)=>`<button class="${cls||''}" data-menu="${i}">${ico(icon)}<span class="clip">${h(name)}</span></button>`).join('')||`<div class="hint">${tr('暂无可用标签')}</div>`;
   menu.hidden=false;
   const box=target.getBoundingClientRect?target.getBoundingClientRect():target;
   menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-12,box.left))+'px';
@@ -341,9 +352,10 @@ function popup(items,target){
 function closeDialog(){dialog.close();setTimeout(drain,0)}
 function modal(title,body,ok,onSave,danger=false){
   hide();$('#toast').hidden=true;
-  dialog.innerHTML=`<div class="dialog-head"><h3>${h(title)}</h3>${button('close','','x','icon')}</div><form class="dialog-body">${body}<div class="error" role="alert"></div>${ok?`<div class="actions">${button('close','取消',null,'')}<button class="primary ${danger?'danger':''}" type="submit">${ok}</button></div>`:''}</form>`;
+  dialog.innerHTML=`<div class="dialog-head"><h3>${h(title)}</h3>${button('close','','x','icon')}</div><form class="dialog-body">${body}<div class="error" role="alert"></div>${ok?`<div class="actions">${button('close',tr('取消'),null,'')}<button class="primary ${danger?'danger':''}" type="submit">${ok}</button></div>`:''}</form>`;
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
+  dialog.querySelector('[data-act=close]').setAttribute('aria-label',tr('关闭'));
   const form=dialog.querySelector('form');
   form.onsubmit=async e=>{
     e.preventDefault();if(busy||!onSave)return;
@@ -353,10 +365,10 @@ function modal(title,body,ok,onSave,danger=false){
     catch(err){fail(err)}
     finally{submit.disabled=false}
   };
-  form.querySelector('input:not([type=checkbox]),select')?.focus();
+  form.querySelector('input:not([type=checkbox]),select:not([data-language])')?.focus();
 }
 function folderLabel(dir,short=false){
-  const text=dir?(short?dir.split('/').at(-1):dir.split('/').join(' › ')):'未分类（根目录）';
+  const text=dir?(short?dir.split('/').at(-1):dir.split('/').join(' › ')):tr('未分类（根目录）');
   return `<span class="dir-label"${folderStyle(dir)}>${ico(dir?'folder':'inbox')}<span class="clip">${h(text)}</span></span>`;
 }
 function choice(dir=''){
@@ -370,7 +382,7 @@ function chooseFolder(btn){
   const current=btn.previousElementSibling.value;
   const pop=document.createElement('div');
   pop.id='folderPicker';pop.setAttribute('popover','auto');
-  pop.innerHTML=`<div class="dir-search">${ico('search')}<input placeholder="搜索分类或路径" aria-label="搜索分类或路径"></div><div role="listbox"></div>`;
+  pop.innerHTML=`<div class="dir-search">${ico('search')}<input placeholder="${tr('搜索分类或路径')}" aria-label="${tr('搜索分类或路径')}"></div><div role="listbox"></div>`;
   dialog.append(pop);
   const input=pop.querySelector('input'),list=pop.lastElementChild,options=[{dir:'',level:0}];
   function collect(nodes,level){
@@ -388,8 +400,8 @@ function chooseFolder(btn){
   }
   function paint(){
     const q=input.value.trim().toLowerCase();
-    filtered=options.filter(o=>(o.dir||'未分类').toLowerCase().includes(q));
-    list.innerHTML=filtered.map(({dir,level},i)=>`<button type="button" tabindex="-1" role="option" aria-selected="${dir===current}" data-option="${i}" title="${h(dir)}" style="padding-left:${10+(q?0:Math.min(level,9)*16)}px">${folderLabel(dir,!q)}${dir===current?ico('check'):''}</button>`).join('')||'<div class="hint">没有匹配的分类</div>';
+    filtered=options.filter(o=>(o.dir||tr('未分类')).toLowerCase().includes(q));
+    list.innerHTML=filtered.map(({dir,level},i)=>`<button type="button" tabindex="-1" role="option" aria-selected="${dir===current}" data-option="${i}" title="${h(dir)}" style="padding-left:${10+(q?0:Math.min(level,9)*16)}px">${folderLabel(dir,!q)}${dir===current?ico('check'):''}</button>`).join('')||`<div class="hint">${tr('没有匹配的分类')}</div>`;
     mark(q?0:filtered.findIndex(o=>o.dir===current));
   }
   function pick(i){
@@ -422,15 +434,15 @@ function chooseFolder(btn){
 function editor(row,capture,targetGroup=''){
   const m=row?.item||capture||{},key=row?.key||'';
   let forceUrl=null;
-  modal(row?'编辑书签':capture&&!capture.manual?'从浏览器添加':'添加书签',`<div class="form">
-    <label>网址<input name="url" required maxlength="16384" placeholder="https://example.com" value="${h(m.url)}" autocomplete="off"></label>
-    <label>标题<input name="title" maxlength="500" placeholder="留空时使用网站域名" value="${h(m.title)}"></label>
-    <div class="line"><label>保存到${choice(row?.folder??(capture&&!capture.manual?'':folder))}</label>${button('inlineFolder','','plus')}</div>
-    <div class="line" id="inlineNew" hidden><label>新建子分类<input name="newFolder" maxlength="78" placeholder="在上方位置新建文件夹"></label></div>
-    ${!row&&lib.groups.length?`<label>同时加入常用分组<select name="quickGroup"><option value="">不加入</option>${groupOptions(targetGroup)}</select></label>`:''}
-    <label>标签<input name="tags" placeholder="用逗号分隔多个标签" maxlength="2000" value="${h(m.tags?.join(', '))}"></label>
-    <label>备注<textarea rows="2" name="note" maxlength="4000" placeholder="添加一段便于检索的描述">${h(m.note)}</textarea></label>
-    </div>`,'保存书签',async f=>{
+  modal(row?tr('编辑书签'):capture&&!capture.manual?tr('从浏览器添加'):tr('添加书签'),`<div class="form">
+    <label>${tr('网址')}<input name="url" required maxlength="16384" placeholder="https://example.com" value="${h(m.url)}" autocomplete="off"></label>
+    <label>${tr('标题')}<input name="title" maxlength="500" placeholder="${tr('留空时使用网站域名')}" value="${h(m.title)}"></label>
+    <div class="line"><label>${tr('保存到')}${choice(row?.folder??(capture&&!capture.manual?'':folder))}</label>${button('inlineFolder','','plus')}</div>
+    <div class="line" id="inlineNew" hidden><label>${tr('新建子分类')}<input name="newFolder" maxlength="78" placeholder="${tr('在上方位置新建文件夹')}"></label></div>
+    ${!row&&lib.groups.length?`<label>${tr('同时加入常用分组')}<select name="quickGroup"><option value="">${tr('不加入')}</option>${groupOptions(targetGroup)}</select></label>`:''}
+    <label>${tr('标签')}<input name="tags" placeholder="${tr('用逗号分隔多个标签')}" maxlength="2000" value="${h(m.tags?.join(', '))}"></label>
+    <label>${tr('备注')}<textarea rows="2" name="note" maxlength="4000" placeholder="${tr('添加一段便于检索的描述')}">${h(m.note)}</textarea></label>
+    </div>`,tr('保存书签'),async f=>{
       const item=Object.fromEntries(f);
       item.tags=item.tags.split(/[,，、;；]/).map(x=>x.trim()).filter(Boolean);
       const dir=item.folder,name=item.newFolder.trim();
@@ -438,7 +450,7 @@ function editor(row,capture,targetGroup=''){
       delete item.folder;delete item.newFolder;delete item.quickGroup;
       item.url=item.url.trim();
       if(!item.url.includes('://')&&!/^[a-z]+:/i.test(item.url))item.url='https://'+item.url;
-      if(!/^https?:\/\/./i.test(item.url)&&item.url!==m.url&&!/^file:\/\/\/[a-z]:\/.+\.html?$/i.test(item.url))throw Error('请输入 HTTP 或 HTTPS 网址，或本地 HTML 文件地址');
+      if(!/^https?:\/\/./i.test(item.url)&&item.url!==m.url&&!/^file:\/\/\/[a-z]:\/.+\.html?$/i.test(item.url))throw Error(tr('请输入 HTTP 或 HTTPS 网址，或本地 HTML 文件地址'));
       let destination=dir;
       if(name){
         destination=await request('folder',{action:'create',folder:dir,name});
@@ -450,18 +462,18 @@ function editor(row,capture,targetGroup=''){
       catch(e){
         if(e.message==='DUPLICATE'){
           forceUrl=item.url;
-          $('#dialog [type=submit]').textContent='仍然保存';
-          throw Error('这个网址已在书签库中。如需保留另一份，请点击「仍然保存」。')
+          $('#dialog [type=submit]').textContent=tr('仍然保存');
+          throw Error(tr('这个网址已在书签库中。如需保留另一份，请点击「仍然保存」。'))
         }throw e;
       }
       closeDialog();
       expandPath(destination);
-      let message=row?'已更新书签':'已保存到 '+(destination||'未分类');
+      let message=row?tr('已更新书签'):tr('已保存到 {0}',destination||tr('未分类'));
       if(quickGroup){
         try{
           await request('group',{action:'add',group:quickGroup,keys:[savedKey]});
-          message='书签已保存并加入「'+quickGroup+'」';
-        }catch(e){message='书签已保存，加入分组失败。'+e.message}
+          message=tr('书签已保存并加入「{0}」',quickGroup);
+        }catch(e){message=tr('书签已保存，加入分组失败。')+e.message}
       }
       if(!row){
         if(quickGroup&&view==='groups')reset('groups');
@@ -471,31 +483,31 @@ function editor(row,capture,targetGroup=''){
       await reload(!!row);toast(message);
       if(!row)loadNewIcon(savedKey,root).catch(()=>{});
     });
-  $('[data-act=inlineFolder]').title='在所选位置新建分类';
+  $('[data-act=inlineFolder]').title=tr('在所选位置新建分类');
 }
 function folderDialog(action,dir=''){
   const name=dir.split('/').at(-1);
-  const title={create:'新建分类',rename:'重命名分类',remove:'删除空分类'}[action];
+  const title={create:tr('新建分类'),rename:tr('重命名分类'),remove:tr('删除空分类')}[action];
   const remove=action==='remove';
-  modal(title,remove?`<p>将删除空文件夹「${h(dir)}」。含有文件或子分类时无法删除。</p>`:
-    `<div class="form"><label>分类名称<input name="name" required maxlength="100" value="${action==='rename'?h(name):''}" placeholder="例如：学习资料"></label>${action==='create'?`<label>上级分类${choice(dir)}</label>`:'<p>文件夹及其中的文件将一起改名或移动到新路径。</p>'}</div>`,
-    remove?'删除':'确定',async f=>{
+  modal(title,remove?`<p>${tr('将删除空文件夹「{0}」。含有文件或子分类时无法删除。',h(dir))}</p>`:
+    `<div class="form"><label>${tr('分类名称')}<input name="name" required maxlength="100" value="${action==='rename'?h(name):''}" placeholder="${tr('例如：学习资料')}"></label>${action==='create'?`<label>${tr('上级分类')}${choice(dir)}</label>`:`<p>${tr('文件夹及其中的文件将一起改名或移动到新路径。')}</p>`}</div>`,
+    remove?tr('删除'):tr('确定'),async f=>{
       const dest=await request('folder',{action,folder:f.get('folder')??dir,name:f.get('name')||''});
       closeDialog();expandPath(dest);reset(dest?'folder':'all',dest);await reload(false);
       if(dest)$('#folders .current')?.scrollIntoView({block:'nearest'});
     },remove);
 }
 function folderMenu(dir,anchor){
-  popup([['新建子分类','plus',()=>folderDialog('create',dir)],['重命名','edit',()=>folderDialog('rename',dir)],['删除空分类','trash',()=>folderDialog('remove',dir),'danger']],anchor)
+  popup([[tr('新建子分类'),'plus',()=>folderDialog('create',dir)],[tr('重命名'),'edit',()=>folderDialog('rename',dir)],[tr('删除空分类'),'trash',()=>folderDialog('remove',dir),'danger']],anchor)
 }
 async function runBatch(action,keys,attrs={}){
-  const labels={move:'已移动',tag:'已加标签',trash:'已移至回收站',restore:'已恢复',purge:'已永久删除'};
+  const labels={move:tr('已移动'),tag:tr('已加标签'),trash:tr('已移至回收站'),restore:tr('已恢复'),purge:tr('已永久删除')};
   if(!keys.length)return;
   hide();if(dialog.open)closeDialog();
-  await wait('正在处理书签…',async()=>{
+  await wait(tr('正在处理书签…'),async()=>{
     try{
       const n=await request('bulk',{keys,action,...attrs});
-      toast(labels[action]+' · '+n+' 条书签');
+      toast(labels[action]+' · '+tr('{0} 条书签',n));
     }finally{
       selected.clear();multi=false;await reload();
     }
@@ -506,10 +518,10 @@ function batch(action,keys){
   if(action==='group')return assignGroup(keys);
   if(['trash','purge'].includes(action)){
     const purge=action==='purge';
-    modal(purge?'永久删除书签':'移到回收站',`<p>${purge?'将永久删除':'将移动'}这 ${keys.length} 条书签的快捷方式文件。${purge?'此操作无法撤销。':'之后可以从览页的回收站恢复。'}</p>`,purge?'永久删除':'移到回收站',()=>runBatch(action,keys),true);
+    modal(purge?tr('永久删除书签'):tr('移到回收站'),`<p>${purge?tr('将永久删除这 {0} 条书签的快捷方式文件。此操作无法撤销。',keys.length):tr('将移动这 {0} 条书签的快捷方式文件。之后可以从览页的回收站恢复。',keys.length)}</p>`,purge?tr('永久删除'):tr('移到回收站'),()=>runBatch(action,keys),true);
   }else if(action==='move'||action==='tag'){
     const move=action==='move';
-    modal(move?'移动书签':'添加标签',`<div class="form"><label>${move?'目标分类'+choice(folder):'标签名称<input name="tag" required maxlength="50">'}</label></div>`,'确认',f=>runBatch(action,keys,Object.fromEntries(f)));
+    modal(move?tr('移动书签'):tr('添加标签'),`<div class="form"><label>${move?tr('目标分类')+choice(folder):tr('标签名称')+'<input name="tag" required maxlength="50">'}</label></div>`,tr('确认'),f=>runBatch(action,keys,Object.fromEntries(f)));
   }
   else return runBatch(action,keys);
 }
@@ -518,22 +530,22 @@ function copyText(text){
   box.value=text;box.style='position:fixed;top:0;left:0;opacity:0';
   (dialog.open?dialog:document.body).append(box);
   box.focus();box.select();const ok=document.execCommand('copy');box.remove();
-  if(!ok)throw Error('复制失败，请手动选择文本');
-  if(dialog.open)$('#dialog .error').textContent='已复制到剪贴板';else toast('已复制到剪贴板');
+  if(!ok)throw Error(tr('复制失败，请手动选择文本'));
+  if(dialog.open)$('#dialog .error').textContent=tr('已复制到剪贴板');else toast(tr('已复制到剪贴板'));
 }
 function more(row,anchor){
   const k=[row.key],m=row.item;
-  const common=[['复制网址','copy',()=>copyText(m.url)],['在文件夹中显示','folder',()=>request('reveal',{key:row.key})]];
-  if(row.iconHost&&view!=='trash')common.unshift(['更新网站图标','refresh',()=>updateIcon(row)]);
-  if(view!=='trash')common.unshift(['加入常用分组…','bolt',()=>assignGroup(k)]);
-  if(view!=='trash'&&browserApps.length)common.unshift(['选择浏览器…','globe',()=>popup(browserApps.filter(a=>!m.url.startsWith('edge://')||a.edge).map(a=>[a.name,'globe',()=>openRow(row,a.id)]),anchor)]);
+  const common=[[tr('复制网址'),'copy',()=>copyText(m.url)],[tr('在文件夹中显示'),'folder',()=>request('reveal',{key:row.key})]];
+  if(row.iconHost&&view!=='trash')common.unshift([tr('更新网站图标'),'refresh',()=>updateIcon(row)]);
+  if(view!=='trash')common.unshift([tr('加入常用分组…'),'bolt',()=>assignGroup(k)]);
+  if(view!=='trash'&&browserApps.length)common.unshift([tr('选择浏览器…'),'globe',()=>popup(browserApps.filter(a=>!m.url.startsWith('edge://')||a.edge).map(a=>[a.name,'globe',()=>openRow(row,a.id)]),anchor)]);
   if(row.group)return popup([
-    ['打开网页','open',()=>openRow(row)],...tileMenu(row,anchor),...(Number.isInteger(row.cell)?[]:[['置于组顶','up',()=>groupItem('first',row)]]),
-    ['编辑书签','edit',()=>editor(row)],...common,
-    ['从本组移出','x',()=>groupItem('detach',row),'danger']
+    [tr('打开网页'),'open',()=>openRow(row)],...tileMenu(row,anchor),...(Number.isInteger(row.cell)?[]:[[tr('置于组顶'),'up',()=>groupItem('first',row)]]),
+    [tr('编辑书签'),'edit',()=>editor(row)],...common,
+    [tr('从本组移出'),'x',()=>groupItem('detach',row),'danger']
   ],anchor);
-  popup(view==='trash'?[['恢复书签','restore',()=>batch('restore',k)],...common,['永久删除','trash',()=>batch('purge',k),'danger']]:
-    [['打开网页','open',()=>openRow(row)],['编辑书签','edit',()=>editor(row)],...common,['移动到…','folder',()=>batch('move',k)],['移至回收站','trash',()=>batch('trash',k),'danger']],anchor)
+  popup(view==='trash'?[[tr('恢复书签'),'restore',()=>batch('restore',k)],...common,[tr('永久删除'),'trash',()=>batch('purge',k),'danger']]:
+    [[tr('打开网页'),'open',()=>openRow(row)],[tr('编辑书签'),'edit',()=>editor(row)],...common,[tr('移动到…'),'folder',()=>batch('move',k)],[tr('移至回收站'),'trash',()=>batch('trash',k),'danger']],anchor)
 }
 async function openRow(row,browser){
   await request('open',{key:row.key,browser});await reload()
@@ -546,13 +558,14 @@ function guideSections(text){
 }
 function showGuide(action){
   const changes=action==='changes';
-  const parts=guideSections($(changes?'#changesText':'#manualText').textContent);
+  const source=(changes?'#changesText':'#manualText')+(language==='en'?'En':'');
+  const parts=guideSections($(source).textContent);
   const entries=parts.map(({title,body},i)=>
     '<details '+(i===0?'open':'')+'><summary>'+h(title)+'</summary><div>'+h(body)+'</div></details>').join('');
-  modal(changes?'更新日志':'使用教程与功能介绍','<div class="guide">'+
-    '<input type="search" placeholder="搜索章节内容…" aria-label="搜索章节内容">'+entries+
-    '<p hidden>未找到相关章节，请更换关键词。</p></div>'+
-    (lib?button('settings','返回设置'):''));
+  modal(changes?tr('更新日志'):tr('使用教程与功能介绍'),'<div class="guide">'+
+    `<input type="search" placeholder="${tr('搜索章节内容…')}" aria-label="${tr('搜索章节内容')}">`+entries+
+    `<p hidden>${tr('未找到相关章节，请更换关键词。')}</p></div>`+
+    (lib?button('settings',tr('返回设置')):''));
   const field=$('.guide input');
   field.oninput=()=>{
     const q=field.value.trim().toLowerCase();
@@ -570,51 +583,55 @@ function settings(){
   const section=(icon,title,desc,actions)=>`<section class="pref">
     <div class="pref-icon">${ico(icon)}</div><div class="pref-copy"><strong>${title}</strong><div>${desc}</div></div>
     <div class="pref-actions">${actions}</div></section>`;
-  modal('软件设置',`<div class="prefs">
-    ${section('folder','书签文件夹',`<span class="clip" title="${h(lib.root)}">${h(lib.root)}</span>${lib.skipped?'已跳过 '+lib.skipped+' 个无效项。':''}切换书签库会保留原文件。`,
-      button('root','打开','open')+button('choose','切换','folder'))}
-    ${section('import','浏览器书签','支持 Chrome、Edge 和 Firefox 的 HTML 文件。导入时跳过重复网址，导出不含回收站。',
-      button('import','导入 HTML')+button('export','导出 HTML'))}
-    ${section('gear','显示设置',`<button class="domain-switch" role="switch" aria-checked="${highlightDomains}" data-act="highlightDomains">域名高亮<span></span></button> · 备份主题、侧栏和视图偏好`,
-      button('importSettings','导入设置')+button('exportSettings','导出设置'))}
-    ${section('globe','浏览器管理','调整本机浏览器及用户配置的显示顺序。',button('manageBrowsers','调整排序','sort'))}
-    ${section('puzzle','浏览器助手',registered?'已开启接入 · 可从扩展收藏网页、访问常用分组':'未开启接入 · 设置扩展或书签栏按钮',button('connect','管理接入','right'))}
-    ${section('globe','网站图标','新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。',
-      button('autoIcons',autoIcons?'关闭自动补全':'开启自动补全'))}
-    <details><summary>本地备份与快捷键</summary>复制整个书签文件夹，包括 .leafmark 中的分组、标签、备注、图标和回收站。外部修改后按 F5 刷新。<br>Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑</details>
-    <div class="pref-version"><b>览页 Lanyfolio</b><small>v__VERSION__ · GPL-3.0-only</small><div>${button('guide','使用教程')}${button('changes','更新日志')}</div></div>
+  modal(tr('软件设置'),`<div class="prefs">
+    ${section('globe',tr('界面语言'),tr('已连接的扩展将跟随此设置。'),languagePicker())}
+    ${section('folder',tr('书签文件夹'),`<span class="clip" title="${h(lib.root)}">${h(lib.root)}</span>${lib.skipped?tr('已跳过 {0} 个无效项。',lib.skipped):''}${tr('切换书签库会保留原文件。')}`,
+      button('root',tr('打开'),'open')+button('choose',tr('切换'),'folder'))}
+    ${section('import',tr('浏览器书签'),tr('支持 Chrome、Edge 和 Firefox 的 HTML 文件。导入时跳过重复网址，导出不含回收站。'),
+      button('import',tr('导入 HTML'))+button('export',tr('导出 HTML')))}
+    ${section('gear',tr('显示设置'),`<button class="domain-switch" role="switch" aria-checked="${highlightDomains}" data-act="highlightDomains">${tr('域名高亮')}<span></span></button> · ${tr('备份主题、侧栏和视图偏好')}`,
+      button('importSettings',tr('导入设置'))+button('exportSettings',tr('导出设置')))}
+    ${section('globe',tr('浏览器管理'),tr('调整本机浏览器及用户配置的显示顺序。'),button('manageBrowsers',tr('调整排序'),'sort'))}
+    ${section('puzzle',tr('浏览器助手'),registered?tr('已开启接入 · 可从扩展收藏网页、访问常用分组'):tr('未开启接入 · 设置扩展或书签栏按钮'),button('connect',tr('管理接入'),'right'))}
+    ${section('globe',tr('网站图标'),tr('新建书签时自动获取缺失图标。浏览时可额外联网补全当前页图标，仅访问网站首页和图标资源。'),
+      button('autoIcons',autoIcons?tr('关闭自动补全'):tr('开启自动补全')))}
+    <details><summary>${tr('本地备份与快捷键')}</summary>${tr('复制整个书签文件夹，包括 .leafmark 中的分组、标签、备注、图标和回收站。外部修改后按 F5 刷新。')}<br>${tr('Ctrl K 搜索　·　Ctrl N 添加　·　F2 编辑')}</details>
+    <div class="pref-version"><b>${tr('览页 Lanyfolio')}</b><small>v__VERSION__ · GPL-3.0-only</small><div>${button('guide',tr('使用教程'))}${button('changes',tr('更新日志'))}</div></div>
     </div>`);
 }
 const bookmarklet="javascript:(()=>{if(!/^https?:$/.test(location.protocol)){alert('请在普通网页上使用览页');return}location.href='lanyfolio://add?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title.slice(0,500))})()";
 function connect(){
-  modal('浏览器助手',`<section class="block"><h4>${ico('puzzle')}${registered?'已允许浏览器打开览页':'从浏览器收藏当前网页'}</h4>
-  <p>开启后，Chrome 和 Edge 扩展可读取常用分组中的网页标题和网址，并通过本机助手发送收藏请求。保存前需要你在览页确认。移动程序后请重新开启。</p>
-  ${button('toggleProtocol',registered?'关闭浏览器接入':'开启浏览器接入',null,registered?'outline':'primary')} ${button('settings','返回设置')}</section>
-  <section class="block"><h4>方法一　Chrome / Edge 扩展</h4>
-  <ol><li>打开扩展管理页，启用开发人员模式。首次从旧版升级到支持常用分组的版本时，请移除旧扩展并重新加载。</li><li>点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。</li><li>在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。</li></ol>
-  ${button('extension','打开扩展文件夹','folder')}</section>
-  <section class="block"><h4>方法二　书签栏按钮</h4><p>复制下方代码，在浏览器中新建名为「收藏到览页」的书签，把代码粘贴到网址栏并保存。浏览普通网页时点击此书签即可。</p>
-  ${button('script','复制书签代码','copy')}</section>`);
+  modal(tr('浏览器助手'),`<section class="block"><h4>${ico('puzzle')}${registered?tr('已允许浏览器打开览页'):tr('从浏览器收藏当前网页')}</h4>
+  <p>${tr('开启后，Chrome 和 Edge 扩展可读取常用分组中的网页标题和网址，并通过本机助手发送收藏请求。保存前需要你在览页确认。移动程序后请重新开启。')}</p>
+  ${button('toggleProtocol',registered?tr('关闭浏览器接入'):tr('开启浏览器接入'),null,registered?'outline':'primary')} ${button('settings',tr('返回设置'))}</section>
+  <section class="block"><h4>${tr('方法一　Chrome / Edge 扩展')}</h4>
+  <ol><li>${tr('打开扩展管理页，启用开发人员模式。首次从旧版升级到支持常用分组的版本时，请移除旧扩展并重新加载。')}</li><li>${tr('点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。')}</li><li>${tr('在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。')}</li></ol>
+  ${button('extension',tr('打开扩展文件夹'),'folder')}</section>
+  <section class="block"><h4>${tr('方法二　书签栏按钮')}</h4><p>${tr('复制下方代码，在浏览器中新建名为「收藏到览页」的书签，把代码粘贴到网址栏并保存。浏览普通网页时点击此书签即可。')}</p>
+  ${button('script',tr('复制书签代码'),'copy')}</section>`);
 }
 async function choose(){
   if(dialog.open)closeDialog();
-  await wait('请选择文件夹，随后将读取快捷方式…',async()=>{
+  await wait(tr('请选择文件夹，随后将读取快捷方式…'),async()=>{
     const data=await request('choose');
     if(data){reset();useState(data);await query()}
   })
 }
 async function exchange(op){
   if(dialog.open)closeDialog();
-  await wait(op==='import'?'正在导入书签，请稍候…':'正在导出书签…',async()=>{
-    try{const msg=await request(op);if(msg)toast(msg)}
+  await wait(op==='import'?tr('正在导入书签，请稍候…'):tr('正在导出书签…'),async()=>{
+    try{
+      const result=await request(op);
+      if(result)toast(op==='import'?tr('已导入 {0} 条，跳过 {1} 条重复网址、{2} 条无效网址',...result):result);
+    }
     finally{if(op==='import'){reset();await reload(false)}}
   })
 }
 async function refresh(){
-  await wait('正在扫描书签文件夹…',async()=>{
+  await wait(tr('正在扫描书签文件夹…'),async()=>{
     await readBrowsers();
     useState(await request('refresh'));multi=false;selected.clear();await query(true);
-    toast(lib.warning||('已刷新 '+lib.counts[0]+' 条书签'+(lib.skipped?'，跳过 '+lib.skipped+' 项':'')));
+    toast(lib.warning||(tr('已刷新 {0} 条书签',lib.counts[0])+(lib.skipped?tr('，跳过 {0} 项',lib.skipped):'')));
   })
 }
 function filter(value){tag=value;page=0;selected.clear();return query()}
@@ -637,7 +654,7 @@ async function action(e){
     return;
   }
   const d=el.dataset;
-  if(d.dock!==undefined)return toast('将组内书签拖到此图标即可打开');
+  if(d.dock!==undefined)return toast(tr('将组内书签拖到此图标即可打开'));
   if(d.browser!==undefined)return openRow(row,Number(d.browser));
   if(d.flip)return browseChoices(article,Number(d.flip));
   if(d.act==='urlVisibility'){
@@ -692,12 +709,12 @@ async function action(e){
       const prefs=await request(d.act,{dark:darkMode});
       if(!prefs)return;
       if(d.act==='importSettings'){
-        applyAppearance(prefs);await reload();
+        applyAppearance(prefs);renderBrowserDock();await reload();
       }
-      closeDialog();return toast(d.act==='importSettings'?'已导入显示设置':'已导出显示设置');
+      closeDialog();return toast(d.act==='importSettings'?tr('已导入显示设置'):tr('已导出显示设置'));
     }
     case 'connect':return connect();
-    case 'script':return copyText(bookmarklet);
+    case 'script':return copyText(bookmarklet.replace("'请在普通网页上使用览页'",JSON.stringify(tr('请在普通网页上使用览页'))));
     case 'extension':return request('extension');
     case 'toggleProtocol':registered=await request('protocol',{enable:!registered});sidebar();return connect();
     case 'root':return request('reveal');
@@ -705,10 +722,10 @@ async function action(e){
     case 'restore':return batch('restore',[row.key]);
     case 'filter':{
       const list=Object.entries(lib.tags).map(([t,n])=>[t+'  ·  '+n,'tag',()=>filter(t),t===tag?'active':'']);
-      if(list.length)list.unshift(['所有标签','tag',()=>filter(''),tag?'':'active']);
+      if(list.length)list.unshift([tr('所有标签'),'tag',()=>filter(''),tag?'':'active']);
       return popup(list,el)
     }
-    case 'sort':return popup(Object.entries(sorts).filter(([s])=>s!=='deleted'||view==='trash').map(([s,n])=>[n,'sort',()=>{sort=s;page=0;return query()},s===sort?'active':'']),el);
+    case 'sort':return popup(Object.entries(sorts).filter(([s])=>s!=='deleted'||view==='trash').map(([s,n])=>[tr(n),'sort',()=>{sort=s;page=0;return query()},s===sort?'active':'']),el);
     case 'list':case 'grid':case 'compact':return switchView(d.act);
     case 'multi':selected.clear();multi=!multi;render();break;
     case 'select':{
@@ -927,11 +944,13 @@ function setupMarquee(){
   },true);
   window.addEventListener('click',e=>{if(ignoreClick&&content.contains(e.target)){e.preventDefault();e.stopPropagation()}},true);
 }
+setupLanguage();
+new ResizeObserver(searchHint).observe(input);
 setupMarquee();
 setupGroupBoard();
 setupFolderDrag();
-wait('正在读取书签…',async()=>{
+wait(tr('正在读取书签…'),async()=>{
   try{await setupDisplay();useState(await request('init'));await query();await readBrowsers()}
-  catch(e){$('#welcome').hidden=false;throw new Error('无法打开上次的书签库，请重新选择文件夹。'+e.message)}
+  catch(e){$('#welcome').hidden=false;throw new Error(tr('无法打开上次的书签库，请重新选择文件夹。')+e.message)}
 });
 

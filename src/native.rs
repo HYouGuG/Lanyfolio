@@ -39,16 +39,19 @@ fn respond(req:&Value)->Result<Value>{
     if !desktop::registered(){return Err("请先在软件设置中开启浏览器接入".into())}
     match req["op"].as_str(){
         Some("groups")=>{
-            let root:PathBuf=serde_json::from_slice(&fs::read(appdir()?.join("library.json"))?)?;
+            let home = appdir()?;
+            let root:PathBuf=serde_json::from_slice(&fs::read(home.join("library.json"))?)?;
             let groups=groups::for_extension(&root)?;
             let start=req["offset"].as_u64().unwrap_or_default() as usize;
             let json=serde_json::to_string(&groups)?;
             let part:String=json.chars().skip(start).take(100000).collect();
             let mut reply=json!({"done":start+part.chars().count()>=json.chars().count(),"part":part});
             if start==0{
+                reply["language"] = json!(crate::Language::default().code());
                 reply["icons"]=crate::icons::group_icons(&root,&groups);
-                if let Ok(bytes)=fs::read(appdir()?.join("appearance.json")){
+                if let Ok(bytes)=fs::read(home.join("appearance.json")){
                     if let Ok(prefs)=serde_json::from_slice::<Value>(&bytes){
+                        reply["language"] = json!(crate::Language::parse(&prefs["language"]).unwrap_or_default().code());
                         reply["dark"]=json!(prefs["dark"].as_bool());
                     }
                 }

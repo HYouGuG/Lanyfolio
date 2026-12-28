@@ -1,4 +1,5 @@
 # Run with PowerShell 7. Never pack a working browser profile or user library.
+param([string]$OutputDirectory = 'dist/store')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $ext = Join-Path $root 'extension'
@@ -13,23 +14,16 @@ if (($manifest.permissions -join ',') -ne 'activeTab,nativeMessaging' -or
 }
 # The two stores sign their own builds. Do not change the key used by the bundled unpacked build.
 $manifest.PSObject.Properties.Remove('key')
-# Partner Center infers en-US for literal manifest strings, even if they are Chinese.
-$messages = [ordered]@{
-    extensionName = @{ message = $manifest.name }
-    extensionDescription = @{ message = '配合 Windows 版览页 Lanyfolio，将当前网页保存到本地书签库，或从常用分组打开网页。需安装桌面端并开启浏览器接入。' }
-}
-$manifest | Add-Member -NotePropertyName default_locale -NotePropertyValue 'zh_CN'
-$manifest.name = '__MSG_extensionName__'
-$manifest.description = '__MSG_extensionDescription__'
-$manifest.action.default_title = $manifest.name
-$localePath = "_locales/$($manifest.default_locale)/messages.json"
-$folder = Join-Path $root "dist/store/v$($manifest.version)"
+# Both the unpacked and store builds use the same localized manifest.
+if ($manifest.default_locale -ne 'zh_CN') { throw 'Missing default locale' }
+$folder = Join-Path $root "$OutputDirectory/v$($manifest.version)"
 $null = New-Item -ItemType Directory -Force -Path $folder
 $name = "Lanyfolio-Extension-v$($manifest.version).zip"
 $file = Join-Path $folder $name
 $inputs = [ordered]@{
     'manifest.json' = $null
-    $localePath = $null
+    '_locales/zh_CN/messages.json' = "$ext/_locales/zh_CN/messages.json"
+    '_locales/en/messages.json' = "$ext/_locales/en/messages.json"
     'popup.html' = "$ext/popup.html"
     'popup.js' = "$ext/popup.js"
     'icon16.png' = "$ext/icon16.png"
@@ -49,8 +43,6 @@ try {
             $entry.LastWriteTime = [DateTimeOffset]::Parse('2000-01-01T00:00:00Z')
             $data = if ($key -eq 'manifest.json') {
                 [Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Depth 10).Replace("`r`n","`n"))
-            } elseif ($key -eq $localePath) {
-                [Text.Encoding]::UTF8.GetBytes(($messages | ConvertTo-Json -Depth 5).Replace("`r`n","`n"))
             } else {
                 [IO.File]::ReadAllBytes($inputs[$key])
             }
@@ -70,11 +62,13 @@ try {
     if ($packed.key -or $packed.version -ne $manifest.version -or !$check.GetEntry($packed.action.default_popup)) {
         throw 'Incorrect store manifest'
     }
-    $reader = [IO.StreamReader]::new($check.GetEntry("_locales/$($packed.default_locale)/messages.json").Open())
-    try { $locale = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
-    foreach ($field in @($packed.name, $packed.description, $packed.action.default_title)) {
-        if ($field -cnotmatch '^__MSG_([A-Za-z0-9_]+)__$' -or !$locale.($Matches[1]).message) {
-            throw "Invalid localized field: $field"
+    foreach ($lang in @('zh_CN','en')) {
+        $reader = [IO.StreamReader]::new($check.GetEntry("_locales/$lang/messages.json").Open())
+        try { $locale = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+        foreach ($field in @($packed.name, $packed.description, $packed.action.default_title)) {
+            if ($field -cnotmatch '^__MSG_([A-Za-z0-9_]+)__$' -or !$locale.($Matches[1]).message) {
+                throw "Invalid localized field for $lang - $field"
+            }
         }
     }
     foreach ($icon in @($packed.icons, $packed.action.default_icon)) {

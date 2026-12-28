@@ -90,16 +90,16 @@ function folderBranch(node,current){
   const active=current===dir&&!directOnly,ancestor=here||current.startsWith(dir+'/');
   const direct=open?`<div class="tree-node">
     <button class="tree-row direct-row${here?' current':''}" data-direct="${h(dir)}"
-      title="只看「${h(name)}」中直接保存的书签，不含子文件夹" ${here?'aria-current="page"':''}>
-      <span class="tree-toggle blank"></span>${ico('book')}<span class="clip">本级书签</span>
+      title="${tr('只看「{0}」中直接保存的书签，不含子文件夹',h(name))}" ${here?'aria-current="page"':''}>
+      <span class="tree-toggle blank"></span>${ico('book')}<span class="clip">${tr('本级书签')}</span>
       <span class="num">${node.direct}</span>
     </button></div>`:'';
-  const trigger=branch?`<span class="tree-toggle" title="${open?'折叠':'展开'}">${ico(open?'down':'right')}</span>`:'';
+  const trigger=branch?`<span class="tree-toggle" title="${open?tr('折叠'):tr('展开')}">${ico(open?'down':'right')}</span>`:'';
   return `<div class="tree-node${ancestor?' ancestor':''}"${folderStyle(dir)}>
-    <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)} · 拖动排序或移入其他分类"
+    <button class="tree-row${active?' current':''}" data-folder="${h(dir)}" title="${h(dir)} · ${tr('拖动排序或移入其他分类')}"
       ${branch?`aria-expanded="${open}"`:''} ${active?'aria-current="page"':''}>
       <span class="grip-dots" aria-hidden="true"></span>${ico(open?'folderOpen':'folder')}<span class="clip">${h(name)}</span>
-      ${trigger}<span class="num">${count}</span><span class="more" title="管理分类">•••</span>
+      ${trigger}<span class="num">${count}</span><span class="more" title="${tr('管理分类')}">•••</span>
     </button>
     ${open?`<div class="tree-children" style="--branch-tone:${node.tone}">${direct}${children.map(c=>folderBranch(c,current)).join('')}</div>`:''}
   </div>`;
@@ -110,11 +110,11 @@ function drawFolders(){
   const parents=tree.roots.filter(n=>n.children.length);
   const close=parents.some(n=>!collapsed.has(n.dir));
   fold.hidden=!parents.length;
-  fold.title=close?'折叠全部分类':'展开全部分类';
+  fold.title=close?tr('折叠全部分类'):tr('展开全部分类');
   fold.innerHTML=ico(close?'fold':'unfold');
   fold.dataset.close=String(close);
   box.innerHTML=tree.roots.map(node=>folderBranch(node,view==='folder'?folder:'')).join('')||
-    '<div class="hint">点 ＋ 创建第一个分类</div>';
+    `<div class="hint">${tr('点 ＋ 创建第一个分类')}</div>`;
   box.scrollTop=y;box.scrollLeft=x;
 }
 function foldFolders(close){
@@ -138,17 +138,17 @@ function pathParts(dir){
 }
 function showHeading(title){
   const heading=$('#viewTitle');
-  heading.title=directOnly?title+' / 本级书签':title;
+  heading.title=directOnly?title+' / '+tr('本级书签'):title;
   heading.classList.toggle('folder-path',view==='folder');
   if(view!=='folder'){heading.textContent=title;return}
   const parts=pathParts(title);
-  if(directOnly)parts.push({name:'本级书签',path:title});
+  if(directOnly)parts.push({name:tr('本级书签'),path:title});
   const last=parts.length-1;
   const crumbs=parts.map(({name,path},i)=>{
-    const label=i===0&&last>0?name.replace(/^Edge · 用户配置 /,'配置 '):name;
+    const label=i===0&&last>0?name.replace(/^Edge · 用户配置 /,tr('配置')+' '):name;
     const text=ico(directOnly&&i===last?'book':'folder')+`<span class="clip">${h(label)}</span>`;
     if(i===last)return `<span class="crumb leaf"${folderStyle(path)}>${text}</span>`;
-    return `<button class="crumb" data-crumb="${h(path)}" title="转到 ${h(path)}"${folderStyle(path)}>${text}</button>`;
+    return `<button class="crumb" data-crumb="${h(path)}" title="${tr('转到 {0}',h(path))}"${folderStyle(path)}>${text}</button>`;
   });
   const divider=ico('right');
   heading.innerHTML=crumbs.join(divider);
@@ -159,7 +159,7 @@ function showHeading(title){
     return heading.scrollWidth>heading.clientWidth+1||leaf.scrollWidth>leaf.clientWidth+1;
   };
   if(last>0&&clipped()){
-    const menu=`<button class="crumb" data-act="pathMenu" title="上级分类">${ico('dots')}</button>`;
+    const menu=`<button class="crumb" data-act="pathMenu" title="${tr('上级分类')}">${ico('dots')}</button>`;
     if(last>1)heading.innerHTML=[menu,...crumbs.slice(-2)].join(divider);
     if(last===1||clipped())heading.innerHTML=menu+divider+crumbs[last];
   }
@@ -182,7 +182,7 @@ function folderPlan(source,target,fraction){
 function dropFolder(plan){
   const {source,target,position,parent,moving,path}=plan;
   const root=lib.root;
-  const apply=()=>wait(moving?'正在移动文件夹及其内容…':'正在保存分类顺序…',async()=>{
+  const apply=()=>wait(moving?tr('正在移动文件夹及其内容…'):tr('正在保存分类顺序…'),async()=>{
     const dest=await request('placeFolder',{root,folder:source,target,position,confirmed:moving});
     if(moving){
       const remap=p=>p===source||p.startsWith(source+'/')?dest+p.slice(source.length):p;
@@ -194,16 +194,16 @@ function dropFolder(plan){
     await reload(true);
     const row=$$('#folders [data-folder]').find(el=>el.dataset.folder===dest);
     row?.scrollIntoView({block:'nearest',inline:'nearest'});
-    toast(moving?'已移动到 '+dest:'已保存分类顺序');
+    toast(moving?tr('已移动到 {0}',dest):tr('已保存分类顺序'));
   });
   if(!moving)return apply();
-  if(tree.nodes.has(path))return toast('目标已有同名分类，未移动');
+  if(tree.nodes.has(path))return toast(tr('目标已有同名分类，未移动'));
   const count=tree.nodes.get(source).count;
-  modal('确认移动文件夹？',`<section class="block folder-confirm">
-    <small>当前位置</small><p>${h(source)}</p>
-    <small>移动后的位置</small><p>${h(path)}</p>
-    </section><p>将移动磁盘上的整个文件夹，包括 ${count} 条书签、子文件夹及其他文件。内容较多时可能需要一些时间。</p>`,
-    '确认移动',()=>{closeDialog();return apply()});
+  modal(tr('确认移动文件夹？'),`<section class="block folder-confirm">
+    <small>${tr('当前位置')}</small><p>${h(source)}</p>
+    <small>${tr('移动后的位置')}</small><p>${h(path)}</p>
+    </section><p>${tr('将移动磁盘上的整个文件夹，包括 {0} 条书签、子文件夹及其他文件。内容较多时可能需要一些时间。',count)}</p>`,
+    tr('确认移动'),()=>{closeDialog();return apply()});
   dialog.querySelector('.actions [data-act=close]').focus();
 }
 
@@ -245,8 +245,8 @@ function setupFolderDrag(){
       if(step)box.scrollTop+=step;
     }
     const plan=locate();
-    const label=!plan?'移到分类边缘排序或中间移入':plan.moving?'移动至 '+(plan.parent||'顶层')+' · 需确认':
-      (plan.position==='before'?'排在前面':'排在后面');
+    const label=!plan?tr('移到分类边缘排序或中间移入'):plan.moving?tr('移动至 {0} · 需确认',plan.parent||tr('顶层')):
+      (plan.position==='before'?tr('排在前面'):tr('排在后面'));
     if(hint.textContent!==label)hint.textContent=label;
     hint.style.left=Math.min(x+16,innerWidth-hint.offsetWidth-6)+'px';
     hint.style.top=Math.min(y+14,innerHeight-hint.offsetHeight-6)+'px';

@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "收藏到览页"
+  },
+  "extensionDescription": {
+    "message": "配合 Windows 版览页 Lanyfolio，将当前网页保存到本地书签库，或从常用分组打开网页。需安装桌面端并开启浏览器接入。"
+  }
+}

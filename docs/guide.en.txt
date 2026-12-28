@@ -1,0 +1,110 @@
+Lanyfolio · Windows x64 user guide
+
+【01  Your first library】
+Choose a dedicated local folder on the welcome screen. You can start with an empty folder or a folder containing Windows .url shortcuts. Keep the library separate from the program. Back up an existing library before opening it.
+
+Each bookmark is a real shortcut. Open it from Lanyfolio or double-click it in File Explorer. Keep the hidden .leafmark folder with the library. It holds your index, groups and other details.
+
+Use the language button on the welcome screen or go to Settings → Language. Switching languages leaves bookmark titles, folder names, tags and notes unchanged.
+
+【02  Import, export and switch libraries】
+Export bookmarks from Chrome, Edge or Firefox as HTML. In Settings → Browser bookmarks, select Import HTML and choose that file. Repeat for other browser profiles. Import keeps the folder structure and skips duplicate and invalid URLs. Use Save anyway when adding individual copies of an existing URL.
+
+Export HTML lets another browser read your bookmarks. It can include titles, URLs, folder paths, tags and notes. Check for private information before sharing. Other browsers may ignore extra fields. Groups, visit history, icons and trash are excluded.
+
+The bottom bar shows your active folder. In Settings → Bookmark folder, Open shows it in Explorer. Switch opens another library and leaves the previous files in place.
+
+【03  Add, open and edit bookmarks】
+Press Ctrl + N or paste a URL in the main window with Ctrl + V. Use an HTTP or HTTPS URL. The app adds HTTPS if you omit the scheme and uses the domain if the title is empty. Search folders in Save to, or press + to create a subfolder. Separate tags with commas, add a note and optionally choose a quick group.
+
+Click a bookmark to open it in the default browser. Hover over a list item or card to choose a browser profile. Use the arrows to see more profiles. Right-click for editing, copying, finding the file, refreshing the icon, grouping, moving and deleting. Editing the original updates every group that references it.
+
+Local HTML shortcuts and Edge’s split-screen start page also work in the desktop app. Edge-specific pages require Edge. Editing a URL can replace custom fields, including shortcut icons.
+
+【04  Organize folders】
+All bookmarks includes every level. Unfiled shows shortcuts at the library root. Selecting a folder includes its subfolders. Expand it and choose This level to exclude them.
+
+Use the arrows to expand a branch or all folders. Click a breadcrumb or its … menu to go up. Branch lines show the hierarchy and bookmark colors match their folders. Right-click a folder to add a subfolder, rename it or delete it if empty.
+
+Drag the six-dot handle to an edge to reorder siblings, to the middle of a folder to nest it, or to All bookmarks to return to the top level. Check the destination and confirm when changing parents. Press Esc to cancel. Moving or renaming changes the real folder, including other files inside.
+
+Drag a bookmark to a folder or to Unfiled to move it. It remains visible in All bookmarks. To verify the destination, open the folder or choose Show in folder.
+
+【05  Search, display and sort】
+Search within the current view. Open All bookmarks to search the whole library. Separate terms with spaces to match titles, URLs, folders, tags or notes. Click a tag or use the tag filter. Quick groups searches group names and their bookmarks.
+
+Regular pages hold 60 bookmarks. Enter a page number and press Enter. Cards show tags and notes, Compact fits more links and List shows folders and dates. The eye button hides addresses and domains without changing your files.
+
+Sort by date added, title, visits, last visit or domain. Domain sorting keeps subdomains together. Recent counts visits from the desktop app. Duplicates shows matching normalized URLs. Check the folders before removing copies.
+
+【06  Select multiple bookmarks and restore files】
+Drag across bookmarks from a gap or margin to select them. Hold Ctrl or Shift to add to the selection. Use the check button for selection mode. Select across pages or select a whole page. Group, move, tag or delete the selection together. If a batch stops early, check the completed count before retrying.
+
+Lanyfolio’s trash is separate from the Windows Recycle Bin. Trashed items are hidden from quick groups until restored. In Trash, restore items or permanently delete them. Permanent deletion cannot be undone. Files deleted in Explorer bypass Lanyfolio’s trash.
+
+【07  Quick groups and tiles】
+Choose Quick groups → New group. Pick List or Tiles, then select bookmarks across pages or start with an empty group. Each page holds 30 items. Use + to add existing bookmarks. Use … or right-click the header or empty area to create a bookmark, edit the group, change its type, move it or delete it.
+
+Clear the search, then drag a group header to change its position or column. Columns stack independently. Narrow windows temporarily use fewer columns. Press Esc to cancel.
+
+In lists, drag to the top or bottom half of another item to reorder it. Right-click to move a bookmark to the top. Tiles show icons only. Hover for the title and right-click → Resize tile to pick Small (1×1), Medium (2×2), Wide (4×2) or Large (4×4). Sizes are independent in each group.
+
+Each row has six cells. Drag tiles to leave gaps or swap equal sizes. Extra rows appear during dragging. Green means there is space. Red means the tile will not fit. Pack tiles removes gaps but keeps sizes. Switching to a list and back retains the layout.
+
+Removing a bookmark from a group or deleting a group keeps the original files. Deleting the original affects all its groups.
+
+【08  Browsers and profiles】
+Drop a quick group tile or list item onto a browser icon at the top to open it in that profile. Badges distinguish profiles. Hover for names. A bookmark’s context menu also lets you choose a browser.
+
+In Settings → Browsers → Reorder, drag rows or use the arrows. Save to update the quick group bar, hover picker and context menu. Your Windows default browser stays the same.
+
+Lanyfolio detects registered desktop browsers and regular profiles for supported browsers such as Chrome and Edge. Portable installations or custom profile directories may not appear. Press F5 after adding a browser or profile.
+
+【09  Chrome and Edge extension】
+Store builds require desktop v0.1.1 or later. Enable only one copy of Save to Lanyfolio per profile. Skip step 2 if installed from a store.
+
+1. Keep the desktop app in a stable location and choose a library. Under Settings → Browser integration → Manage, select Enable integration. This registers the lanyfolio:// protocol and local messaging helper for your Windows account.
+2. Open chrome://extensions or edge://extensions, enable Developer mode, choose Load unpacked and select the extension folder beside 览页.exe. Repeat for each profile.
+3. On a web page click the extension or press Alt + Shift + L, choose Save to Lanyfolio and confirm in the desktop app. On restricted pages, paste a regular web URL instead.
+4. Open a link in Quick groups to launch a new tab in the current profile. You can collapse groups. Refresh retrieves saved groups, tiles, theme and language, even when the desktop window is closed. If disconnected, the popup initially uses the browser language.
+
+The extension uses activeTab to get the current title and URL, and nativeMessaging to contact the local app. The helper supplies group names, web links, layout, display language, theme and available cached icons. It does not read your full browsing history.
+
+Alternatively, copy the bookmarklet from Browser integration and paste it as the URL of a browser bookmark. Click it on a page to send a save request. If a website blocks it, use Ctrl + V in Lanyfolio.
+
+【10  Display and icons】
+Choose Settings → Language to switch languages immediately. Use the sun or moon button to change the theme. Drag the sidebar edge to resize it or double-click to reset. Drag the logo or a blank toolbar area to move the window. Double-click to maximize or restore.
+
+Highlight domains is on by default. Import settings and Export settings transfer language, theme, sidebar width, view, URL visibility and domain highlighting. Older settings without a language keep your current choice. This backup excludes bookmarks, browser order, integration permissions and automatic icon downloads.
+
+Saving a web bookmark tries to fetch its missing icon. Auto-fetch while browsing is off by default. Refresh icons updates the page. Right-click a bookmark to refresh one icon. A failure keeps the cached image. Icons are stored under .leafmark\icons. Trash, local files, internal pages, IP addresses and nonstandard ports are excluded.
+
+Icon requests can visit the homepage and icon resources. Sites can see the connection. Requests omit the full bookmark path, notes and browser credentials. Turning off auto-fetch while browsing does not disable new bookmark or manual requests.
+
+【11  Back up and restore】
+Exit Lanyfolio and copy the whole library, including .url files, folders and the hidden .leafmark directory. Restore into a separate folder and use Switch to verify groups and counts before changing the old library.
+
+Files are stored locally in plain text. Protect your backups and exports. Preferences live under %LOCALAPPDATA%\Lanyfolio. With portable.flag beside the app, they live in the adjacent profile folder. Avoid editing the same library in multiple instances.
+
+Press F5 after external changes. When files return or folders are rebuilt, Lanyfolio attempts to recover group links using paths and URLs. Ambiguous copies may require manual review. Avoid editing the index directly.
+
+【12  Keyboard shortcuts】
+Ctrl + K or Ctrl + F    Focus search. Enter moves to the first result.
+Ctrl + N    Add a bookmark. Ctrl + V pastes a URL in the main view.
+Ctrl + A    Select the current page. Ctrl + click toggles one item.
+Arrows    Move focus. Enter opens a bookmark. Space selects it or opens it in a quick group.
+F2    Edit. Shift + F10 opens the context menu.
+Delete    Move to trash, remove from the current group or request permanent deletion in Trash.
+F5    Rescan bookmarks and browsers. Esc closes dialogs, exits selection or clears search.
+Alt + Shift + L    Suggested extension shortcut. Adjust it in the browser if necessary.
+
+【13  Troubleshooting, upgrades and removal】
+If the app will not start, check that you extracted the entire package and have WebView2. Check folder permissions, the drive and path if the library is unavailable.
+
+If the extension cannot connect, choose a library, disable and re-enable integration, reload the correct extension and click Refresh. You can also use the system link or paste the URL manually.
+
+If a bookmark is missing, open All bookmarks, clear the search and tags, verify the library path and press F5. Check your backups and the Windows Recycle Bin for files deleted externally.
+
+To upgrade, back up your library and exit the old app. Extract the new version separately from your bookmarks. Re-enable integration after moving the app. Update and reload manually installed extensions. Verify the library before discarding backups.
+
+To uninstall, disable integration, remove the extension or bookmarklet from each profile, then exit. Check for libraries, backups or portable profiles before removing the program folder. Your shortcuts still work independently.

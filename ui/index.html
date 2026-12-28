@@ -13,10 +13,10 @@
 <button data-win="max" title="最大化或还原" aria-label="最大化或还原"><svg viewBox="0 0 16 16" aria-hidden="true"><rect class="maximize" x="3" y="3" width="10" height="10" rx="1"/><path class="restore" d="M5 4V2.5h8.5V11H12M2.5 5.5h8v8h-8z"/></svg></button>
 <button data-win="close" title="关闭" aria-label="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9-9 9"/></svg></button>
 </div>
-<template id="brand"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#106261"/><stop offset="1" stop-color="#062937"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#leaf)"/><path fill="#fffcf0" d="M 12 14 Q 12 12 14 13 Q 21 14 25 19 L 25 39 Q 36 37 51 42 Q 53 43 52 45 L 50 50 Q 49 52 47 51 Q 31 45 16 50 Q 12 51 12 47 Z"/><path fill="#73e6c1" d="M 29 36 L 29 28 Q 36 19 50 18 Q 52 18 52 20 L 52 31 Q 52 33 50 33 Q 38 32 29 36 Z"/><circle cx="34" cy="15" r="5.5" fill="#ffb958"/></svg>览页<span>Lanyfolio</span></div></template>
+<template id="brand"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#106261"/><stop offset="1" stop-color="#062937"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#leaf)"/><path fill="#fffcf0" d="M 12 14 Q 12 12 14 13 Q 21 14 25 19 L 25 39 Q 36 37 51 42 Q 53 43 52 45 L 50 50 Q 49 52 47 51 Q 31 45 16 50 Q 12 51 12 47 Z"/><path fill="#73e6c1" d="M 29 36 L 29 28 Q 36 19 50 18 Q 52 18 52 20 L 52 31 Q 52 33 50 33 Q 38 32 29 36 Z"/><circle cx="34" cy="15" r="5.5" fill="#ffb958"/></svg><b>览页</b><span>Lanyfolio</span></div></template>
 <div id="welcome" hidden>
   <section>
-    <div class="brand-slot"></div>
+    <div class="welcome-head"><div class="brand-slot"></div><div id="welcomeLanguage"></div></div>
     <div class="start">
       <h1>给书签一个<br>本地的家<span>.</span></h1>
       <p>选择一个文件夹，开始整理你的网页收藏。<br>每条书签都是能直接双击打开的 .url 快捷方式。</p>
@@ -115,6 +115,10 @@
 <div id="busy" hidden><span></span><b>正在读取书签…</b></div>
 <div hidden id="manualText">__GUIDE__</div>
 <div hidden id="changesText">__CHANGES__</div>
+<div hidden id="manualTextEn">__GUIDE_EN__</div>
+<div hidden id="changesTextEn">__CHANGES_EN__</div>
+<script>const english=/*ENGLISH*/;</script>
+<script>/*I18N*/</script>
 <script>/*FOLDERS*/</script>
 <script>/*GROUPS*/</script>
 <script>/*DISPLAY*/</script>

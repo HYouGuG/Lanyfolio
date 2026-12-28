@@ -41,31 +41,32 @@ function browseChoices(card,page=0){
     layer=document.createElement('div');
     layer.className='launch';
     layer.setAttribute('role','group');
-    layer.setAttribute('aria-label','选择浏览器');
+    layer.setAttribute('aria-label',tr('选择浏览器'));
     card.append(layer);
     card.addEventListener('pointerleave',()=>layer.remove(),{once:true});
   }
   const arrow=(delta,icon,label)=>`<button data-flip="${page+delta}" aria-label="${label}" ${page+delta<0||page+delta>=pages?'disabled':''}>${ico(icon)}</button>`;
-  layer.innerHTML=(pages>1?arrow(-1,'left','上一组浏览器'):'')+
-    apps.slice(start,end).map(a=>`<button data-browser="${a.id}" aria-label="使用 ${h(a.name)} 打开" title="${h(a.name)}">
+  layer.innerHTML=(pages>1?arrow(-1,'left',tr('上一组浏览器')):'')+
+    apps.slice(start,end).map(a=>`<button data-browser="${a.id}" aria-label="${tr('使用 {0} 打开',h(a.name))}" title="${h(a.name)}">
       ${a.src?`<img alt="" draggable="false" src="${a.src}">`:h(a.name.slice(0,2))}${a.badge?`<b>${a.badge}</b>`:''}</button>`).join('')+
-    (pages>1?arrow(1,'right','下一组浏览器'):'');
+    (pages>1?arrow(1,'right',tr('下一组浏览器')):'');
 }
 function setAppearance(){
   document.documentElement.classList.toggle('hide-urls',hideUrls);
   document.documentElement.classList.toggle('highlight-domains',highlightDomains);
   const visibility=$('#urlVisibility');
   visibility.innerHTML=ico(hideUrls?'eyeOff':'eye');
-  visibility.title=hideUrls?'显示网址':'隐藏网址';
+  visibility.title=hideUrls?tr('显示网址'):tr('隐藏网址');
+  visibility.setAttribute('aria-label',visibility.title);
   visibility.setAttribute('aria-pressed',String(hideUrls));
   document.documentElement.classList.toggle('dark',darkMode);
   const btn=$('#theme');
   btn.innerHTML=ico(darkMode?'sun':'moon');
-  btn.title=darkMode?'切换到浅色模式':'切换到深色模式';
+  btn.title=darkMode?tr('切换到浅色模式'):tr('切换到深色模式');
   btn.setAttribute('aria-pressed',String(darkMode));
 }
-function saveAppearance(){
-  return request('appearance',{dark:darkMode,width:panelWidth,hideUrls,highlightDomains});
+function saveAppearance(nextLanguage=language){
+  return request('appearance',{language:nextLanguage,dark:darkMode,width:panelWidth,hideUrls,highlightDomains});
 }
 function toggleTheme(){
   darkMode=!darkMode;setAppearance();return saveAppearance();
@@ -94,7 +95,7 @@ function setupWindow(){
     grip.onmousedown=e=>{if(e.button===0)send(d)};
     document.body.append(grip);
   }
-  const draggable=el=>el.closest('.brand,header,#welcome')&&!el.closest('button,input,label,a,.start');
+  const draggable=el=>el.closest('.brand,header,#welcome')&&!el.closest('button,input,label,a,select,.start');
   document.addEventListener('mousedown',e=>{
     if(e.button!==0||!draggable(e.target))return;
     if(e.detail===2){send('max');return}
@@ -112,6 +113,7 @@ function setupWindow(){
   });
 }
 function applyAppearance(prefs){
+  if(prefs.language)applyLanguage(prefs.language);
   hideUrls=prefs.hideUrls===true;
   highlightDomains=prefs.highlightDomains!==false;
   darkMode=prefs.dark??matchMedia('(prefers-color-scheme: dark)').matches;
@@ -163,7 +165,7 @@ function browserBadge(a){
 function renderBrowserDock(){
   const dock=$('#browserDock');
   dock.hidden=view!=='groups'||!browserApps.length;
-  dock.innerHTML=browserApps.map(a=>'<button type="button" data-dock="'+a.id+'" title="'+h(a.name)+' · 拖入书签打开">'+browserBadge(a)+'</button>').join('');
+  dock.innerHTML=browserApps.map(a=>'<button type="button" data-dock="'+a.id+'" title="'+h(a.name)+' · '+tr('拖入书签打开')+'">'+browserBadge(a)+'</button>').join('');
 }
 function dockBrowser(el,row){
   if(!row||!el)return;
@@ -172,21 +174,21 @@ function dockBrowser(el,row){
 }
 function manageBrowsers(){
   const draft=browserApps.slice();
-  modal('浏览器管理','<p>拖动或使用箭头排序。此顺序同时用于常用分组、悬停选择和右键菜单。</p><div id="browserOrder"></div>',
-    draft.length?'保存':'',async()=>{
+  modal(tr('浏览器管理'),`<p>${tr('拖动或使用箭头排序。此顺序同时用于常用分组、悬停选择和右键菜单。')}</p><div id="browserOrder"></div>`,
+    draft.length?tr('保存'):'',async()=>{
       await request('browserOrder',{ids:draft.map(a=>a.id)});
       browserApps=draft;
       renderBrowserDock();
       $$('.launch').forEach(el=>el.remove());
-      closeDialog();toast('已保存浏览器顺序');
+      closeDialog();toast(tr('已保存浏览器顺序'));
     });
   const list=$('#browserOrder');
-  if(!draft.length){list.textContent='未检测到浏览器。安装后按 F5 刷新。';return}
+  if(!draft.length){list.textContent=tr('未检测到浏览器。安装后按 F5 刷新。');return}
   function draw(){
     list.innerHTML=draft.map((a,i)=>'<div class="browser-row" draggable="true" data-rank="'+i+'"><span class="grip-dots"></span>'+
       browserBadge(a)+'<span class="clip" title="'+h(a.name)+'">'+h(a.name)+'</span>'+
-      '<button type="button" class="icon" data-step="-1" title="上移" '+(!i?'disabled':'')+'>'+ico('up')+'</button>'+
-      '<button type="button" class="icon" data-step="1" title="下移" '+(i===draft.length-1?'disabled':'')+'>'+ico('lower')+'</button></div>').join('');
+      '<button type="button" class="icon" data-step="-1" title="'+tr('上移')+'" '+(!i?'disabled':'')+'>'+ico('up')+'</button>'+
+      '<button type="button" class="icon" data-step="1" title="'+tr('下移')+'" '+(i===draft.length-1?'disabled':'')+'>'+ico('lower')+'</button></div>').join('');
   }
   function move(from,to){
     if(from===to||to<0||to>=draft.length)return;

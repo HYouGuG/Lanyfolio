@@ -11,8 +11,9 @@ fn esc(text: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
-pub fn export(lib: &Library) -> String {
+pub fn export(lib: &Library, language: crate::Language) -> String {
     let mut html=String::from("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>览页书签</TITLE>\n<H1>览页书签</H1>\n<DL><p>\n");
+    html = html.replace("览页书签", language.tr("览页书签"));
     let mut keys: Vec<_> = lib.items.keys().filter(|k| !k.starts_with(TRASH)).collect();
     keys.sort_unstable();
     let mut stack: Vec<&str> = vec![];
@@ -45,7 +46,7 @@ pub fn export(lib: &Library) -> String {
     html
 }
 
-pub fn import(lib: &mut Library, html: &str) -> Result<String> {
+pub fn import(lib: &mut Library, html: &str) -> Result<[usize; 3]> {
     let mut seen: HashSet<String> = lib
         .items
         .iter()
@@ -139,7 +140,5 @@ pub fn import(lib: &mut Library, html: &str) -> Result<String> {
             _ => {}
         }
     }
-    Ok(format!(
-        "已导入 {added} 条，跳过 {dup} 条重复网址、{bad} 条无效网址"
-    ))
+    Ok([added, dup, bad])
 }

@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "version": "0.1.1",
   "version_name": "0.1.1",
-  "name": "收藏到览页",
-  "description": "在览页中确认收藏当前网页，或从浏览器直接打开常用分组中的书签与磁贴。",
+  "default_locale": "zh_CN",
+  "name": "__MSG_extensionName__",
+  "description": "__MSG_extensionDescription__",
   "permissions": [
     "activeTab",
     "nativeMessaging"
@@ -15,7 +16,7 @@
     "128": "icon128.png"
   },
   "action": {
-    "default_title": "收藏到览页",
+    "default_title": "__MSG_extensionName__",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icon16.png",

@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "Save to Lanyfolio"
+  },
+  "extensionDescription": {
+    "message": "Save pages to your local library and open quick groups. Requires Lanyfolio for Windows with browser integration enabled."
+  }
+}

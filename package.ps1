@@ -49,8 +49,15 @@ $files = @('览页.exe','THIRD_PARTY.txt') + $docs
 foreach ($doc in $docs) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $doc) -Destination $dir -Force
 }
-foreach ($asset in @('manifest.json','popup.js','popup.html','icon16.png','icon32.png','icon48.png','icon128.png')) {
-    Copy-Item -LiteralPath "$PSScriptRoot\extension\$asset" -Destination $extension -Force
+foreach ($doc in @('guide.en.txt','changes.en.txt')) {
+    Copy-Item -LiteralPath "$PSScriptRoot/docs/$doc" -Destination $dir -Force
+    $files += $doc
+}
+foreach ($locale in @('zh_CN','en')) {
+    New-Item -ItemType Directory -Force -Path "$extension/_locales/$locale" | Out-Null
+}
+foreach ($asset in @('manifest.json','popup.js','popup.html','icon16.png','icon32.png','icon48.png','icon128.png','_locales/zh_CN/messages.json','_locales/en/messages.json')) {
+    Copy-Item -LiteralPath "$PSScriptRoot\extension\$asset" -Destination "$extension/$asset" -Force
     $files += "extension/$asset"
 }
 if ($hostTriple.EndsWith('gnu')) {

@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
+const english = require('../ui/en.json');
+const i18n = 'const english='+JSON.stringify(english)+';\n'+fs.readFileSync(path.join(__dirname,'../ui/i18n.js'),'utf8')+'\n';
 const popup = fs.readFileSync(path.join(__dirname, '../extension/popup.js'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
 const groups = fs.readFileSync(path.join(__dirname, '../ui/groups.js'), 'utf8');
@@ -26,7 +28,7 @@ test('Browser picker pages show each installed browser once without dropping the
 });
 const url = 'https://example.org/a?x=1&b=%E4%BD%A0#test';
 const title = '学习资料 & Test "a"';
-function bookmarkHarness(){
+function bookmarkHarness(lang="zh-CN"){
   const row={
     key:'资料/A.url',folder:'资料',domain:'example.org',iconHost:'www.example.org',
     item:{title:'A <示例>',url:'https://www.example.org/path',tags:['设计'],visits:1}
@@ -37,7 +39,7 @@ function bookmarkHarness(){
   };
   const escape=app.slice(app.indexOf('const h ='),app.indexOf('const icons='));
   const cards=app.slice(app.indexOf('function shortDate('),app.indexOf('function render('));
-  return {state,row,...vm.runInNewContext(escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,tileColumns,tileLayout,groupPages,setFolders,folderPlan,dropFolder,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
+  return {state,row,...vm.runInNewContext(i18n+'language='+JSON.stringify(lang)+';\n'+escape+cards+groups+folders+'\n({card,groupPanel,groupQuery,tileColumns,tileLayout,groupPages,setFolders,folderPlan,dropFolder,folderTree,folderBranch,folderStyle,pathParts,collapsed,expandPath,getTree:()=>tree})',state)};
 }
 test('The folder tree keeps nested branches and distinct sibling/ancestor colours, even when initially collapsed',()=>{
   const api=bookmarkHarness();
@@ -171,7 +173,7 @@ function iconHarness() {
     }
   };
   const block = app.slice(app.indexOf('let cachedIcons='),app.indexOf('function shortDate('));
-  const api = vm.runInNewContext(block+
+  const api = vm.runInNewContext(i18n+block+
     "iconPng=async raw=>raw;autoIcons=true;cachedIcons={'one.org':null,'two.org':'old'};"+
     '({refreshIcons,loadNewIcon,updateIcon,cachedIcons})', context);
   return {calls,messages,context,...api};
@@ -346,7 +348,7 @@ test('URL visibility and domain emphasis persist independently with legacy defau
     ico:k=>k, request:(op,prefs)=>prefs, busy:false, hide:()=>{}
   };
   const action=app.slice(app.indexOf('async function action(e)'),app.indexOf("  if(d.act==='theme')"))+'}';
-  const api=vm.runInNewContext(display+'\n'+action+'\nsizePanel=w=>panelWidth=w;({applyAppearance,saveAppearance,action})',state);
+  const api=vm.runInNewContext(i18n+display+'\n'+action+'\nsizePanel=w=>panelWidth=w;({applyAppearance,saveAppearance,action})',state);
   const press=act=>api.action({target:{closest:s=>s==='button'?{dataset:{act},setAttribute(){}}:null}});
   api.applyAppearance({dark:true,width:245});
   assert.ok(classes.has('highlight-domains'));
@@ -414,7 +416,7 @@ test('Group menu locates the clicked panel, including empty groups and tile opti
   const panels=['常用','111'].map(group=>({dataset:{group}}));
   for(const p of panels)p.parentElement={children:panels};
   let labels;
-  const api=vm.runInNewContext(groups+"\nsections=[{name:'常用',tiles:true},{name:'111'}];({groupMenu,groupAction})",{
+  const api=vm.runInNewContext(i18n+groups+"\nsections=[{name:'常用',tiles:true},{name:'111'}];({groupMenu,groupAction})",{
     $:()=>panels[0],$$:()=>panels,popup:items=>{labels=items.map(x=>x[0])}
   });
   await api.groupAction({dataset:{groupAct:'menu'},closest:()=>panels[1]});
@@ -443,4 +445,115 @@ test('Single-element queries do not use array-only methods',()=>{
   for(const file of [app,groups,folders,display,popup]){
     assert.doesNotMatch(file,/(?<!\$)\$\([^)]*\)\.(find|some|every|map|filter|forEach)\(/);
   }
+});
+
+test('English covers the interface, plural forms, native errors and offline chapters',()=>{
+  const source=[app,folders,display,groups].join('\n');
+  const html=fs.readFileSync(path.join(__dirname,'../ui/index.html'),'utf8');
+  const check=key=>assert.ok(Object.hasOwn(english,key),'Missing English translation: '+key);
+  for(const [,key] of source.matchAll(/\btr\('([^']+)'/g))check(key);
+  for(const [,key] of html.matchAll(/(?:>|(?:aria-label|title|placeholder)=")([^<>"\n]*[\u4e00-\u9fff][^<>"\n]*)(?=<|")/g))check(key.trim());
+  for(const [,key] of source.matchAll(/'([^'\n]*[\u4e00-\u9fff][^'\n]*)'/g)){
+    if(Object.hasOwn(english,key)||key.includes('用户配置')||key.includes('://'))continue;
+    if(/^[\u4e00-\u9fff]/.test(key))check(key);
+  }
+  for(const file of fs.readdirSync(path.join(__dirname,'../src')).filter(f=>f.endsWith('.rs')&&f!=='tests.rs')){
+    const rust=fs.readFileSync(path.join(__dirname,'../src',file),'utf8');
+    for(const [,key] of rust.matchAll(/(?:Err\(|ok_or\(|set_title\(lang.tr\()"(.*?[\u4e00-\u9fff][^"\n]*)"/g)){
+      if(!key.includes('"'))check(key);
+    }
+  }
+  for(const [key,value] of Object.entries(english)){
+    const placeholders=s=>s.match(/\{\d+\}/g)?.sort()??[];
+    for(const form of [value].flat()){
+      assert.ok(form.length>0);
+      assert.deepEqual(placeholders(form),placeholders(key),key);
+      assert.doesNotMatch(form,/[<>"\u4e00-\u9fff]/);
+    }
+  }
+  const t=vm.runInNewContext(i18n+"language='en';tr");
+  assert.equal(t('共 {0} 条书签',1),'1 bookmark');
+  assert.equal(t('共 {0} 条书签',1134),'1,134 bookmarks');
+  assert.equal(t('已向「{1}」添加 {0} 条书签',2,'{0} 回收站'),'Added 2 bookmarks to “{0} 回收站”');
+  assert.equal(t('Not translated'),'Not translated');
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  const chapters=s=>[...s.matchAll(/^【([^ 　】]+)/gm)].map(m=>m[1]);
+  assert.deepEqual(chapters(read('docs/guide.en.txt')),chapters(read('使用说明.txt')));
+  assert.deepEqual(chapters(read('docs/changes.en.txt')),chapters(read('更新日志.txt')));
+});
+
+test('English translates controls, never bookmark, tag, group or folder names',()=>{
+  const {state,row,card,groupPanel,folderTree,folderBranch}=bookmarkHarness('en');
+  row.item.title='软件设置';
+  row.item.tags=['回收站'];
+  row.folder='添加书签';
+  state.mode='grid';
+  const html=card(row,0);
+  assert.match(html,/>软件设置</);
+  assert.match(html,/data-tag="回收站"/);
+  assert.match(html,/>添加书签</);
+  state.view='groups';
+  const panel=groupPanel({name:'删除',start:0,end:1,count:1,size:30,page:0});
+  assert.match(panel,/>删除</);
+  assert.match(panel,/Manage group/);
+  assert.match(panel,/Drag to reorder in this group/);
+  const tree=folderTree({'回收站':2,'回收站/工作':1});
+  const branch=folderBranch(tree.nodes.get('回收站'),'');
+  assert.match(branch,/This level/);
+  assert.match(branch,/data-folder="回收站"/);
+});
+
+test('A language change saves before rendering and preserves other display preferences',async()=>{
+  const calls=[];
+  const doc={documentElement:{classList:{toggle(){}}}};
+  const control={setAttribute(){},focus(){}};
+  const state={document:doc,$:()=>control,ico:()=>'',lib:null,dialog:{},
+    request:async(op,p)=>{calls.push([op,p]);return p}};
+  const api=vm.runInNewContext(i18n+display+'\nsizePanel=w=>panelWidth=w;({applyAppearance,changeLanguage})',state);
+  api.applyAppearance({language:'zh-CN',dark:true,width:283,hideUrls:true,highlightDomains:false});
+  const change=value=>api.changeLanguage({closest:()=>false,value});
+  await change('en');
+  assert.equal(doc.documentElement.lang,'en');
+  assert.equal(doc.title,'Lanyfolio');
+  assert.equal(control.title,'Switch to light mode');
+  assert.deepEqual({...calls[0][1]},{language:'en',dark:true,width:283,hideUrls:true,highlightDomains:false});
+  await change('zh-CN');
+  assert.equal(doc.title,'览页');
+  state.request=async()=>{throw Error('read only')};
+  await assert.rejects(change('en'),/read only/);
+  assert.equal(doc.documentElement.lang,'zh-CN');
+});
+
+test('Extension popup starts with browser language, then follows the desktop without translating the tab title',async()=>{
+  const manifest=require('../extension/manifest.json');
+  assert.equal(manifest.default_locale,'zh_CN');
+  for(const lang of ['zh_CN','en']){
+    const entries=require('../extension/_locales/'+lang+'/messages.json');
+    for(const key of [manifest.name,manifest.description,manifest.action.default_title]){
+      assert.ok(entries[key.match(/^__MSG_(\w+)__$/)[1]].message);
+    }
+  }
+  const elements={};
+  const element=s=>elements[s]??={textContent:'',setAttribute(k,v){this[k]=v}};
+  for(const [id,value] of Object.entries({'#send':'在览页中保存','#groupLabel':'常用分组','#refresh span':'刷新'})){
+    element(id).textContent=value;
+  }
+  let desktopLanguage;
+  const context={
+    URL,document:{querySelector:element,documentElement:{classList:{toggle(){}}}},
+    matchMedia:()=>({matches:false}),
+    chrome:{i18n:{getUILanguage:()=>'en-US'},tabs:{query:async()=>[{url,title:'常用分组'}]},
+      runtime:{sendNativeMessage:async()=>({language:desktopLanguage,part:'[]',done:true})}}
+  };
+  await vm.runInNewContext(popup,context);
+  assert.equal(element('#groupLabel').textContent,'Quick groups');
+  assert.equal(element('#send').textContent,'Save to Lanyfolio');
+  desktopLanguage='zh-CN';
+  await element('#refresh').onclick();
+  assert.equal(element('#send').textContent,'在览页中保存');
+  desktopLanguage='en';
+  await element('#refresh').onclick();
+  assert.equal(element('#title').textContent,'常用分组');
+  assert.equal(element('#refresh span').textContent,'Refresh');
+  assert.match(element('#groups').textContent,/first quick group/);
 });
