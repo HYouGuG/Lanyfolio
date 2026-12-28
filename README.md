@@ -1,6 +1,8 @@
 # 览页 Lanyfolio
 
-**Windows x64 本地书签管理器 · v0.1.1 · GPL-3.0-only**
+[**English**](README.en.md) · 简体中文 · [**在线介绍 / Interactive tour**](https://hyougug.github.io/Lanyfolio/)
+
+**Windows x64 本地书签管理器 · v0.1.2 · GPL-3.0-only**
 
 **把几个浏览器里的收藏放在一起，按类别归档，按项目取用，打开时再选浏览器。**
 
@@ -14,9 +16,7 @@
 
 ## 开始使用
 
-**开发分支新增中英文切换。** 在欢迎页点「English」，或进入「软件设置 → 界面语言」。已连接的扩展在重新打开或刷新时跟随桌面端。此功能尚未包含在 v0.1.1 发布包中。
-
-**English (development build)** — Select **English** on the welcome screen or choose **软件设置 → 界面语言 → English**. See the [English guide](docs/guide.en.txt).
+未设置语言时，览页按 Windows 显示语言选择简体中文或英文。可在欢迎页或「软件设置 → 界面语言」切换。配套的新版扩展在重新打开或刷新时跟随已连接的桌面端。
 
 1. 在[发布页](https://github.com/HYouGuG/Lanyfolio/releases/latest) 下载文件名以 `Windows-x64.zip` 结尾的压缩包并完整解压。需要 Windows x64 和 Microsoft Edge WebView2 运行时。GitHub 的 Source code 压缩包供自行编译使用。
 2. 运行 `览页.exe`，选择一个专用书签目录。首次试用可选空目录。已有库请先备份。
@@ -36,7 +36,7 @@
 
 ## 可选浏览器扩展
 
-「收藏到览页」是 Windows 桌面端的配套扩展。随包提供可手动加载的版本。Chrome 和 Edge 商店安装版需要桌面端 v0.1.1 或更高版本，能否从商店安装取决于各自的审核进度。
+[从 Chrome 应用商店获取「收藏到览页」](https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi)。也可以在「软件设置 → 浏览器助手 → 管理接入」复制安装链接，粘贴到指定的 Chrome 配置。Edge 加载项待上架，现可使用随包版。商店版需要桌面端 v0.1.1 或更高版本，商店更新独立审核。
 
 在览页「软件设置 → 浏览器助手 → 管理接入」开启接入。手动安装时，在 Chrome 或 Edge 的扩展管理页启用开发人员模式，加载程序旁的 `extension` 文件夹。每个需要使用的浏览器配置单独安装。同一配置只需启用一份扩展。升级时先退出旧版，如果程序位置改变，请从新版重新开启接入。
 

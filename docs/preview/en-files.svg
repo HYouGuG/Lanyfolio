@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720" font-family="Segoe UI,Arial,sans-serif">
+<title>Your shortcuts and the hidden .leafmark directory belong together.</title>
+<rect x="0" y="0" width="1080" height="720" rx="0" fill="#fff" />
+<rect x="0" y="0" width="1080" height="720" rx="0" fill="#e7f3f0" />
+<rect x="68" y="66" width="944" height="588" rx="28" fill="#fff" />
+<rect x="111" y="106" width="52" height="52" rx="12.48" fill="#078472" />
+<text x="125.04" y="142.4" fill="#fff" font-size="29.639999999999997" font-weight="700">L</text>
+<text x="182" y="142" fill="#14353e" font-size="30" font-weight="750">Lanyfolio</text>
+<text x="745" y="141" fill="#067965" font-size="23" font-weight="650">Local library</text>
+<rect x="112" y="202" width="851" height="64" rx="10" fill="#f0f6f5" />
+<text x="138" y="243" fill="#14353e" font-size="22" font-weight="650">My bookmarks   /   Design</text>
+<path d="M139 295h9l4 4h13v16h-26z" fill="#078472" fill-opacity=".18" stroke="#078472" stroke-width="2"/>
+<text x="190" y="311" fill="#14353e" font-size="22" font-weight="550">.leafmark</text>
+<text x="572" y="311" fill="#516e74" font-size="21" font-weight="500">Hidden folder</text>
+<path d="M139 358h9l4 4h13v16h-26z" fill="#7156c0" fill-opacity=".18" stroke="#7156c0" stroke-width="2"/>
+<text x="190" y="374" fill="#14353e" font-size="22" font-weight="550">Inspiration</text>
+<text x="572" y="374" fill="#516e74" font-size="21" font-weight="500">Folder</text>
+<path d="M139 421h9l4 4h13v16h-26z" fill="#2773bf" fill-opacity=".18" stroke="#2773bf" stroke-width="2"/>
+<text x="190" y="437" fill="#14353e" font-size="22" font-weight="550">Fonts</text>
+<text x="572" y="437" fill="#516e74" font-size="21" font-weight="500">Folder</text>
+<rect x="136" y="477" width="33" height="33" rx="7.92" fill="#c26135" />
+<text x="144.91" y="500.1" fill="#fff" font-size="18.81" font-weight="700">S</text>
+<text x="190" y="500" fill="#14353e" font-size="22" font-weight="550">Style guide.url</text>
+<text x="572" y="500" fill="#516e74" font-size="21" font-weight="500">Internet shortcut</text>
+<rect x="136" y="540" width="33" height="33" rx="7.92" fill="#ba4671" />
+<text x="144.91" y="563.1" fill="#fff" font-size="18.81" font-weight="700">C</text>
+<text x="190" y="563" fill="#14353e" font-size="22" font-weight="550">Color mixer.url</text>
+<text x="572" y="563" fill="#516e74" font-size="21" font-weight="500">Internet shortcut</text>
+</svg>

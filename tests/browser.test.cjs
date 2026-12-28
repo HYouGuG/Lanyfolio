@@ -6,6 +6,42 @@ const path = require('node:path');
 const english = require('../ui/en.json');
 const i18n = 'const english='+JSON.stringify(english)+';\n'+fs.readFileSync(path.join(__dirname,'../ui/i18n.js'),'utf8')+'\n';
 const popup = fs.readFileSync(path.join(__dirname, '../extension/popup.js'), 'utf8');
+test('Tour chooses a language before rendering, remembers explicit choices and works without storage',()=>{
+  const code=fs.readFileSync(path.join(__dirname,'../docs/locale.js'),'utf8');
+  const visit=(language,search='',pref,lang='zh-CN',hash='#groups')=>{
+    let next;
+    const localStorage={getItem(){if(pref===false)throw Error('disabled');return pref},setItem(k,v){if(pref===false)throw Error('disabled');pref=v}};
+    vm.runInNewContext(code,{URL,URLSearchParams,document:{documentElement:{lang}},navigator:{language},localStorage,
+      location:{search,href:'https://example.org/Project/',hash,replace:url=>next=String(url)}});
+    return [next,pref];
+  };
+  const en='https://example.org/Project/en.html';
+  assert.deepEqual(visit('en-US'),[en+'#groups',undefined]);
+  assert.deepEqual(visit('fr', '',false),[en+'#groups',false]);
+  assert.deepEqual(visit('zh-Hant'),[undefined,undefined]);
+  assert.deepEqual(visit('zh-CN','','en'),[en+'#groups','en']);
+  assert.deepEqual(visit('en','?lang=zh-CN','en'),[undefined,'zh-CN']);
+  assert.deepEqual(visit('zh-CN','?lang=en',undefined,'en'),[undefined,'en']);
+  assert.deepEqual(visit('en','','en','zh-CN','#11-tiles'),[en+'#groups','en']);
+});
+
+test('Both tour pages ship their previews, section links and published Chrome listing',()=>{
+  const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
+  const version=read('Cargo.toml').match(/^version = "([^"]+)"/m)[1];
+  const store=read('src/desktop.rs').match(/https:\/\/chromewebstore\.google\.com\/detail\/([a-p]{32})/);
+  assert.ok(read('src/native.rs').includes('chrome-extension://'+store[1]+'/'));
+  for(const file of ['index.html','en.html']){
+    const html=read('docs/'+file);
+    assert.ok(html.includes('v'+version));
+    assert.ok(html.includes(store[0]));
+    assert.equal([...html.matchAll(/data-file=/g)].length,5);
+    for(const [,src] of html.matchAll(/(?:src|href|data-file)="([^"]+)"/g)){
+      if(src.startsWith('#'))assert.ok(html.includes('id="'+src.slice(1)+'"'),src);
+      else if(!src.startsWith('https://'))assert.ok(fs.existsSync(path.join(__dirname,'../docs',src.split('?')[0])),src);
+    }
+  }
+});
+
 const app = fs.readFileSync(path.join(__dirname, '../ui/app.js'), 'utf8');
 const groups = fs.readFileSync(path.join(__dirname, '../ui/groups.js'), 'utf8');
 const folders = fs.readFileSync(path.join(__dirname, '../ui/folders.js'), 'utf8');

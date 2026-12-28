@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="locale.js"></script>
+<title>Lanyfolio · One bookmark library for all your browsers</title>
+<meta name="description" content="Organize local Windows shortcuts with color-coded folders and tiles. Save a link once, then open it in the browser profile you choose.">
+<link rel="icon" type="image/png" href="images/lanyfolio.png">
+<link rel="canonical" href="https://hyougug.github.io/Lanyfolio/en.html">
+<link rel="alternate" hreflang="zh-CN" href="https://hyougug.github.io/Lanyfolio/?lang=zh-CN">
+<link rel="alternate" hreflang="en" href="https://hyougug.github.io/Lanyfolio/en.html">
+<link rel="alternate" hreflang="x-default" href="https://hyougug.github.io/Lanyfolio/">
+<link rel="stylesheet" href="tour.css">
+</head>
+<body id="top">
+<header><div class="wrap">
+<a class="logo" href="#top" aria-label="Lanyfolio home"><img width="33" height="33" alt="" src="images/lanyfolio.png">Lanyfolio</a>
+<nav aria-label="Contents"><a href="#start">Import</a><a href="#manage">Folders</a><a href="#find">Search</a><a href="#open">Browsers</a><a href="#groups">Groups</a><a href="#local">Display</a></nav>
+<a class="language" lang="zh-CN" href="index.html?lang=zh-CN">中文</a></div></header>
+<main>
+<section class="hero"><div class="wrap">
+<div>
+<p class="meta">Windows x64　/　v0.1.2　/　Open source</p>
+<h1>Save it once. <span>Open it anywhere.</span></h1>
+<p class="lead">Was that style guide in your work profile or your personal browser? Keep your bookmarks in one local folder. Organize by topic, group by project and choose a browser when you open a link.</p>
+<div class="actions"><a class="cta" href="https://github.com/HYouGuG/Lanyfolio/releases/latest">Get Windows app ↓</a><a href="#manage">Take the tour ↘</a><a href="https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi?hl=en">Chrome extension ↗</a></div>
+</div>
+<div>
+<div class="switches" role="group" aria-label="Preview screens">
+<button type="button" aria-pressed="true" data-file="preview/en-day.svg" data-desc="Color-coded folders make the cards easy to scan.">All bookmarks</button>
+<button type="button" aria-pressed="false" data-file="preview/en-folder.svg" data-desc="The Design folder includes 114 bookmarks. Just five sit directly inside it.">This level</button>
+<button type="button" aria-pressed="false" data-file="preview/en-batch.svg" data-desc="Select a rectangle of bookmarks to add a project tag in one pass.">Select</button>
+<button type="button" aria-pressed="false" data-file="preview/en-group.svg" data-desc="Lists and tiles share the same underlying bookmarks.">Quick groups</button>
+<button type="button" aria-pressed="false" data-file="preview/en-night.svg" data-desc="A dark theme keeps folder and card colors in sync.">Dark mode</button>
+</div>
+<button type="button" class="zoom" aria-label="Enlarge preview" id="scene"><img width="1080" height="720" alt="Color-coded folders make the cards easy to scan." src="preview/en-day.svg"></button>
+<p id="caption" aria-live="polite">Color-coded folders make the cards easy to scan.</p>
+</div></div></section>
+<div class="wrap">
+<div class="overview">
+<a href="#start"><b>Bring your links ↘</b>Import from Chrome, Edge or Firefox with the folder structure intact.</a>
+<a href="#groups"><b>Reuse a bookmark ↘</b>Put the same page in several groups as a tile or a list item.</a>
+<a href="#storage"><b>Keep the files ↘</b>Open a shortcut directly from Windows, even when Lanyfolio is closed.</a>
+</div>
+<div class="chapters">
+<section class="story" id="start">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Import"><img src="preview/en-transfer.svg" alt="Bring Chrome, Edge and Firefox bookmarks into one local folder." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>01 / 09</span>Import</p><h2>One library for every browser</h2>
+<p>Export bookmarks as HTML from each browser. Import the files one at a time in Settings. Lanyfolio keeps your folder structure and skips duplicates and invalid addresses.</p>
+<p>Already have a folder of Windows .url shortcuts? Back it up, then select it as your library. To take your links to another browser, export HTML at any time.</p>
+</div></section>
+<section class="story" id="manage">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Folders"><img src="preview/en-folder.svg" alt="The Design folder includes 114 bookmarks. Just five sit directly inside it." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>02 / 09</span>Folders</p><h2>Find the five links that still need a home</h2>
+<p>Select Design to see its whole tree. Choose This level to see only the five links you haven’t filed under Inspiration, Fonts or Illustration. Unfiled does the same at the library root.</p>
+<p>Drag a folder by the dots to reorder it. Its color stays with it. Drop it onto another folder and check the paths and bookmark count before confirming a move on disk.</p>
+</div></section>
+<section class="story" id="05-batch">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Tags"><img src="preview/en-batch.svg" alt="Select a rectangle of bookmarks to add a project tag in one pass." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>03 / 09</span>Tags</p><h2>Group a project without moving its files</h2>
+<p>Drag from the space between cards to select a batch. Hold Ctrl or Shift to add more. Apply a tag like Spring refresh to fonts, a palette and a reference article across folders.</p>
+<p>Batch mode lets you select across pages, move items, add them to a quick group or send them to Trash. Drag one bookmark straight onto a folder to move it.</p>
+</div></section>
+<section class="story" id="find">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Search"><img src="preview/en-day.svg" alt="Search across titles, URLs, notes, tags and folder paths." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>04 / 09</span>Search</p><h2>A few words are enough</h2>
+<p>Press Ctrl + K or Ctrl + F and combine words from a title, domain, tag, folder or note. Select a folder first to narrow the search. Sort by domain, title, visits, last visit or date added.</p>
+<p>Duplicate URLs brings together copies with different titles. Compare folders before deleting. Restore a bookmark from Trash to bring its group entries back too.</p>
+</div></section>
+<section class="story" id="open">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Browsers"><img src="preview/en-profiles.svg" alt="Choose a work or personal profile without changing your default browser." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>05 / 09</span>Browsers</p><h2>One link, more than one account</h2>
+<p>Click a bookmark to open it in the default browser. Hover to choose another. Numbered badges distinguish profiles of the same browser. Hover over a badge to read its name.</p>
+<p>Put your most used profiles first in Settings. The order also applies to the context menu and the drop targets above Quick groups. Press F5 to detect newly installed browsers.</p>
+</div></section>
+<section class="story" id="09-extension">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Extension"><img src="preview/en-extension.svg" alt="Send a page to Lanyfolio, then choose a folder, tags and a note." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>06 / 09</span>Extension</p><h2>Save a page while you’re reading it</h2>
+<p>Enable integration in Settings → Browser integration → Manage. Install <a class="store-link" href="https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi?hl=en">Save to Lanyfolio for Chrome</a>. For Edge, load the bundled extension folder in Developer mode while the store listing is pending. Use only one copy per profile.</p>
+<p>Click the extension or press Alt + Shift + L. Check the title and URL, then choose a folder, add tags and confirm in Lanyfolio. You can also open quick group links in the current profile, even with the desktop window closed.</p>
+</div></section>
+<section class="story" id="groups">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Quick groups"><img src="preview/en-group.svg" alt="Lists and tiles share the same underlying bookmarks." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>07 / 09</span>Quick groups</p><h2>Keep a single bookmark in several projects</h2>
+<p>File a style guide once and put it in both Daily tools and Spring refresh. Editing it updates both entries. Removing a group leaves the original shortcut alone.</p>
+<p>Drag group headers between columns. Mix lists with small, medium, wide and large tiles. Leave gaps in the six-column grid. Drop a tile on a browser badge to open it in that profile.</p>
+</div></section>
+<section class="story" id="local">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Display"><img src="preview/en-night.svg" alt="A dark theme keeps folder and card colors in sync." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>08 / 09</span>Display</p><h2>Read the notes or scan the icons</h2>
+<p>Use cards for notes, Compact to scan more links and List to compare paths and dates. Hide URLs with the eye button and keep searching for domains. Domain highlighting has its own switch.</p>
+<p>Resize the sidebar, switch themes and change languages without renaming your bookmarks. Export display settings as JSON to bring these preferences to another computer.</p>
+</div></section>
+<section class="story" id="storage">
+<button type="button" class="zoom" aria-label="Enlarge illustration · Backup"><img src="preview/en-files.svg" alt="Your shortcuts and the hidden .leafmark directory belong together." width="1080" height="720"></button>
+<div class="copy"><p class="reading"><span>09 / 09</span>Backup</p><h2>Keep the folder and everything in it</h2>
+<p>No account required. Double-click a .url in File Explorer to open it. Switch libraries in Settings to keep work and personal collections separate.</p>
+<p>For a full backup, exit Lanyfolio and copy the entire library, including the hidden .leafmark folder. It holds tags, notes, groups, history, icons and trash. HTML exports leave out some of this data.</p>
+</div></section>
+</div>
+<section class="tips"><h2>A few useful details</h2><div>
+<details><summary>How do I change the language?</summary><p>By default Lanyfolio uses Simplified Chinese for Chinese Windows display languages and English otherwise. Choose another language on the welcome screen or in Settings. The v0.1.2 extension follows your connected desktop after a refresh.</p></details>
+<details><summary>Can I save without the extension?</summary><p>Paste a URL with Ctrl + V or press Ctrl + N. You can also copy the bookmarklet from Browser integration. If you omit the protocol, Lanyfolio adds HTTPS.</p></details>
+<details><summary>What does the extension read?</summary><p>It uses the active page title and URL and reads saved quick groups, layout, language, theme and some cached icons via the local helper. It does not read your full browsing history. You can turn integration off at any time.</p></details>
+<details><summary>What happens when I move files outside the app?</summary><p>Press F5 to rescan. Lanyfolio tries to reconnect group entries only where it can identify the same bookmark unambiguously. Back up before a major reorganization. Files deleted in Explorer bypass the app’s Trash.</p></details>
+<details><summary>How do I move a tile?</summary><p>Clear the search and drag the tile inside its group. Green means it fits. Choose from 1×1, 2×2, 4×2 and 4×4. You can give the same bookmark different sizes in different groups.</p></details>
+<details><summary>Where can I find all the shortcuts?</summary><p>Open the offline user guide from Settings. Use the arrow keys to navigate, Enter to open, F2 to edit, Shift + F10 for the menu and Esc to leave selection mode.</p></details>
+</div></section></div>
+</main>
+<footer><div class="wrap">
+<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:28px;color:#a4f6e4"><a href="https://github.com/HYouGuG/Lanyfolio/releases/latest">Download ↗</a><a href="https://github.com/HYouGuG/Lanyfolio/blob/main/README.en.md">GitHub ↗</a><a href="https://github.com/HYouGuG/Lanyfolio/blob/main/docs/guide.en.txt">User guide ↗</a><a href="https://github.com/HYouGuG/Lanyfolio/blob/main/PRIVACY.en.md">Privacy ↗</a></div>
+<p class="meta">Lanyfolio</p><h2>Start with three everyday links</h2>
+<ol class="steps"><li>Extract Lanyfolio-v0.1.2-Windows-x64.zip. Run 览页.exe and choose an empty folder.</li><li>Paste a reference page, a project board and an article you want to read.</li><li>Add them to a quick group. Drag the board tile onto your work browser profile.</li></ol>
+<div class="end"><span>Windows x64 and Microsoft Edge WebView2 required. GPL-3.0-only. Illustrations use sample data. Store extensions require desktop v0.1.1 or later. Fetching site icons contacts the relevant sites.</span><a href="#top">Back to top ↑</a></div></div></footer>
+<dialog aria-label="Preview"><div class="bar"><strong></strong><button id="size" data-fit="Fit to window" data-original="Full size">Full size</button><button id="close" aria-label="Close preview">×</button></div><div class="canvas"><img alt=""></div></dialog>
+<script src="tour.js"></script>
+</body></html>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720" font-family="Segoe UI,Arial,sans-serif">
+<title>Send a page to Lanyfolio, then choose a folder, tags and a note.</title>
+<rect x="0" y="0" width="1080" height="720" rx="0" fill="#fff" />
+<rect x="0" y="0" width="1080" height="720" rx="0" fill="#e7f3f0" />
+<rect x="68" y="66" width="944" height="588" rx="28" fill="#fff" />
+<rect x="111" y="106" width="52" height="52" rx="12.48" fill="#078472" />
+<text x="125.04" y="142.4" fill="#fff" font-size="29.639999999999997" font-weight="700">L</text>
+<text x="182" y="142" fill="#14353e" font-size="30" font-weight="750">Lanyfolio</text>
+<text x="745" y="141" fill="#067965" font-size="23" font-weight="650">Save to Lanyfolio</text>
+<rect x="110" y="196" width="389" height="420" rx="16" fill="#f0f6f5" />
+<text x="136" y="240" fill="#14353e" font-size="22" font-weight="650">Current page</text>
+<rect x="132" y="262" width="344" height="80" rx="12" fill="#078472" fill-opacity=".09"/>
+<rect x="132" y="281" width="4" height="42" rx="2" fill="#078472" />
+<rect x="148" y="281" width="42" height="42" rx="10.08" fill="#078472" />
+<text x="159.34" y="310.4" fill="#fff" font-size="23.939999999999998" font-weight="700">S</text>
+<text x="204" y="298" fill="#14353e" font-size="19" font-weight="650">Style guide</text>
+<text x="204" y="321" fill="#516e74" font-size="16" font-weight="500">style.example</text>
+<rect x="133" y="359" width="342" height="48" rx="10" fill="#077a67" />
+<text x="152" y="390" fill="white" font-size="20" font-weight="600">Save to Lanyfolio</text>
+<text x="136" y="461" fill="#14353e" font-size="22" font-weight="700">Quick groups</text>
+<text x="135" y="504" fill="#516e74" font-size="19" font-weight="500">Daily tools</text>
+<rect x="136" y="527" width="48" height="48" rx="11.52" fill="#078472" />
+<text x="148.96" y="560.6" fill="#fff" font-size="27.36" font-weight="700">S</text>
+<rect x="201" y="527" width="48" height="48" rx="11.52" fill="#7156c0" />
+<text x="213.96" y="560.6" fill="#fff" font-size="27.36" font-weight="700">C</text>
+<rect x="266" y="527" width="48" height="48" rx="11.52" fill="#2773bf" />
+<text x="278.96" y="560.6" fill="#fff" font-size="27.36" font-weight="700">I</text>
+<rect x="331" y="527" width="48" height="48" rx="11.52" fill="#c26135" />
+<text x="343.96" y="560.6" fill="#fff" font-size="27.36" font-weight="700">M</text>
+<rect x="396" y="527" width="48" height="48" rx="11.52" fill="#ba4671" />
+<text x="408.96" y="560.6" fill="#fff" font-size="27.36" font-weight="700">T</text>
+<text x="516" y="410" fill="#067965" font-size="32" font-weight="500">→</text>
+<text x="574" y="234" fill="#14353e" font-size="26" font-weight="700">Add from browser</text>
+<text x="576" y="282" fill="#516e74" font-size="18" font-weight="500">Title</text>
+<rect x="574" y="293" width="389" height="51" rx="10" fill="#f0f6f5" />
+<text x="590" y="326" fill="#14353e" font-size="21" font-weight="550">Style guide</text>
+<text x="576" y="375" fill="#516e74" font-size="18" font-weight="500">Save to</text>
+<rect x="574" y="386" width="389" height="51" rx="10" fill="#f0f6f5" />
+<text x="590" y="419" fill="#14353e" font-size="21" font-weight="550">Design  /  Inspiration</text>
+<text x="576" y="468" fill="#516e74" font-size="18" font-weight="500">Tags</text>
+<rect x="574" y="479" width="389" height="51" rx="10" fill="#f0f6f5" />
+<text x="590" y="512" fill="#14353e" font-size="21" font-weight="550">Spring refresh</text>
+<rect x="757" y="565" width="206" height="48" rx="10" fill="#077a67" />
+<text x="776" y="596" fill="white" font-size="20" font-weight="600">Save bookmark</text>
+</svg>
