@@ -8,7 +8,9 @@ Bring bookmarks from Chrome, Edge and Firefox into one library. File them by top
 
 [Download Windows x64](https://github.com/HYouGuG/Lanyfolio/releases/latest) · [Chrome Web Store](https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi?hl=en) · [User guide](docs/guide.en.txt) · [Release notes](docs/changes.en.txt) · [Privacy](PRIVACY.en.md) · [Issues](https://github.com/HYouGuG/Lanyfolio/issues)
 
-[![Illustration of color-coded folders in Lanyfolio](docs/preview/en-day.svg)](https://hyougug.github.io/Lanyfolio/en.html)
+[![Lanyfolio v0.1.2 in Compact view with example folders and bookmarks](docs/preview/en-day.jpg)](https://hyougug.github.io/Lanyfolio/en.html)
+
+*The screenshots show the v0.1.2 interface with sample bookmarks, icons and profiles.*
 
 ## First steps
 
@@ -31,7 +33,7 @@ Select Design to see its whole tree. Choose This level to see only the five link
 
 Drag a folder by the dots to reorder it. Its color stays with it. Drop it onto another folder and check the paths and bookmark count before confirming a move on disk.
 
-![The Design folder includes 114 bookmarks. Just five sit directly inside it.](docs/preview/en-folder.svg)
+![The Design folder includes 114 bookmarks. Just five sit directly inside it.](docs/preview/en-folder.jpg)
 
 ### Group a project without moving its files
 
@@ -57,7 +59,9 @@ Enable integration in Settings → Browser integration → Manage. Install [Save
 
 Click the extension or press Alt + Shift + L. Check the title and URL, then choose a folder, add tags and confirm in Lanyfolio. You can also open quick group links in the current profile, even with the desktop window closed.
 
-![Send a page to Lanyfolio, then choose a folder, tags and a note.](docs/preview/en-extension.svg)
+![Save to Lanyfolio showing a tile group and a list](docs/preview/en-popup.jpg)
+
+![Send a page to Lanyfolio, then choose a folder, tags and a note.](docs/preview/en-extension.jpg)
 
 ### Keep a single bookmark in several projects
 
@@ -65,7 +69,7 @@ File a style guide once and put it in both Daily tools and Spring refresh. Editi
 
 Drag group headers between columns. Mix lists with small, medium, wide and large tiles. Leave gaps in the six-column grid. Drop a tile on a browser badge to open it in that profile.
 
-![Lists and tiles share the same underlying bookmarks.](docs/preview/en-group.svg)
+![Lists and tiles share the same underlying bookmarks.](docs/preview/en-group.jpg)
 
 ### Read the notes or scan the icons
 
