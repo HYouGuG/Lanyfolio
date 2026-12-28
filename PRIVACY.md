@@ -1,5 +1,7 @@
 # 览页 Lanyfolio 与「收藏到览页」隐私政策
 
+[English](PRIVACY.en.md) · 简体中文
+
 适用于 Windows 桌面应用及 Chrome、Microsoft Edge 扩展。维护者为 [HYouGuG](https://github.com/HYouGuG)。版本日期为 2026 年 12 月 27 日。
 
 ## 使用浏览器扩展时

@@ -32,6 +32,7 @@ $inputs = [ordered]@{
     'icon128.png' = "$ext/icon128.png"
     'LICENSE' = "$root/LICENSE"
     'PRIVACY.md' = "$root/PRIVACY.md"
+    'PRIVACY.en.md' = "$root/PRIVACY.en.md"
 }
 $tmp = "$file.part"
 $stream = [IO.File]::Create($tmp)

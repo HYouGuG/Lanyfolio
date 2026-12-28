@@ -16,6 +16,8 @@ cargo test --release --locked
 
 检查两种浏览器语言下的扩展名称和未连接提示。连接新版桌面端后，切换「软件设置 → 界面语言」，重新打开弹窗或点刷新，确认标题、按钮和空状态同步切换，用户输入保持原文。
 
+两家商店的[中英文商品详情和测试步骤](store-listings.md)需在原项目后台分别填写。切换语言核对名称、简短说明、详细介绍及配图，等待各家审核。Edge 原提交通过后，先核实公开页和扩展 ID，再替换软件及介绍页中的待上架提示。
+
 ## 核对两家商店的连接
 
 1. 先在 [Chrome 开发者后台](https://chrome.google.com/webstore/devconsole) 和 [Edge 合作伙伴中心](https://partner.microsoft.com/dashboard/microsoftedge/public/login) 分别创建草稿。核实每个渠道签名后的扩展 ID，不能用提交编号或产品编号代替。
