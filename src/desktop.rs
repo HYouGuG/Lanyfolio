@@ -46,6 +46,10 @@ fn register(enable: bool) -> Result<()> {
     }
     Ok(())
 }
+fn chrome_store(lang: Language) -> String {
+    format!("https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi?hl={}", lang.code())
+}
+
 fn open_url(raw: &str) -> Result<()> {
     let url = stored_url(raw)?;
     if url==EDGE_SPLIT {
@@ -143,6 +147,14 @@ impl App {
         let lang = self.language;
         let op = text(req, "op");
         match op {
+            "chromeStore" => {
+                let link = chrome_store(lang);
+                if req["copy"] == true {
+                    return Ok(json!(link));
+                }
+                open_url(&link)?;
+                return Ok(Value::Null);
+            }
             "browsers" => {
                 self.browsers=crate::browsers::installed();
                 if let Some(order)=fs::read(self.appearance.with_file_name("browser-order.json")).ok()

@@ -175,7 +175,7 @@ if($('#refresh')){
     const el=$(selector);
     labels.set(el,el.textContent);
   }
-  setLanguage(/^en\b/i.test(chrome.i18n.getUILanguage())?'en':'zh-CN');
+  setLanguage(/^zh(?:[-_]|$)/i.test(chrome.i18n.getUILanguage())?'zh-CN':'en');
   document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme:dark)').matches);
   $('#refresh').onclick=loadGroups;
   loadGroups();

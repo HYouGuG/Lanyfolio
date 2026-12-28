@@ -605,8 +605,17 @@ function connect(){
   <p>${tr('开启后，Chrome 和 Edge 扩展可读取常用分组中的网页标题和网址，并通过本机助手发送收藏请求。保存前需要你在览页确认。移动程序后请重新开启。')}</p>
   ${button('toggleProtocol',registered?tr('关闭浏览器接入'):tr('开启浏览器接入'),null,registered?'outline':'primary')} ${button('settings',tr('返回设置'))}</section>
   <section class="block"><h4>${tr('方法一　Chrome / Edge 扩展')}</h4>
-  <ol><li>${tr('打开扩展管理页，启用开发人员模式。首次从旧版升级到支持常用分组的版本时，请移除旧扩展并重新加载。')}</li><li>${tr('点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。')}</li><li>${tr('在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。')}</li></ol>
-  ${button('extension',tr('打开扩展文件夹'),'folder')}</section>
+  <div class="extension-stores">
+    ${button('chromeStore',tr('Chrome 应用商店'),'open','primary')}
+    ${button('copyStore',tr('复制安装链接'),'copy')}
+    <button type="button" class="outline" disabled>Microsoft Edge · ${tr('待上架')}</button>
+  </div>
+  <p>${tr('在目标 Chrome 配置中打开安装链接。每个配置只启用一份扩展，Edge 可先手动加载。')}</p>
+  <details><summary>${tr('手动加载随包扩展')}</summary>
+    <ol><li>${tr('打开扩展管理页，启用开发人员模式。')}</li><li>${tr('点击「加载已解压的扩展程序」，选择与览页程序同目录的 extension 文件夹。')}</li></ol>
+    ${button('extension',tr('打开扩展文件夹'),'folder')}
+  </details>
+  <p>${tr('在普通网页上点扩展图标即可收藏。新标签页也能查看常用分组。')}</p></section>
   <section class="block"><h4>${tr('方法二　书签栏按钮')}</h4><p>${tr('复制下方代码，在浏览器中新建名为「收藏到览页」的书签，把代码粘贴到网址栏并保存。浏览普通网页时点击此书签即可。')}</p>
   ${button('script',tr('复制书签代码'),'copy')}</section>`);
 }
@@ -715,6 +724,8 @@ async function action(e){
     }
     case 'connect':return connect();
     case 'script':return copyText(bookmarklet.replace("'请在普通网页上使用览页'",JSON.stringify(tr('请在普通网页上使用览页'))));
+    case 'chromeStore':return request('chromeStore');
+    case 'copyStore':return copyText(await request('chromeStore',{copy:true}));
     case 'extension':return request('extension');
     case 'toggleProtocol':registered=await request('protocol',{enable:!registered});sidebar();return connect();
     case 'root':return request('reveal');

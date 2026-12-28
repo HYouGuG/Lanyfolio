@@ -220,6 +220,11 @@ dialog p{font-size:14px;color:#526461;margin:0 0 12px;line-height:1.8;word-break
 .block .line{gap:8px}
 .block .primary,.block .outline{font-size:13px;height:36px}
 .block .ic{width:16px}
+.extension-stores{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.extension-stores button{flex:1 1 auto;padding:0 11px}
+.extension-stores button:disabled{background:transparent;cursor:default;opacity:.72}
+.block summary{cursor:pointer;color:var(--green);font-weight:600;font-size:13px}
+.block p:last-child{margin-bottom:0}
 #toast,#busy{position:fixed;left:50%;transform:translateX(-50%);bottom:38px;z-index:20;background:#1a3c36;color:white;padding:12px 22px;border-radius:10px;box-shadow:var(--shadow);font-size:14px;max-width:78vw;overflow-wrap:anywhere}
 #busy{inset:0;transform:none;max-width:none;display:flex;align-items:center;justify-content:center;gap:12px;background:#ffffffeb;color:var(--green);border-radius:0}
 #busy span{width:22px;height:22px;border:2px solid #c2e4db;border-top-color:var(--green);border-radius:50%;animation:spin .75s linear infinite}

@@ -1,5 +1,12 @@
 Lanyfolio · Release notes
 
+【v0.1.2　English and Simplified Chinese · Chrome Web Store】
+Lanyfolio uses your Windows display language until you choose a language on the welcome screen or in Settings. Offline help follows your choice. Names, tags and notes stay as you wrote them. Display settings backups now include language.
+
+Open the Chrome Web Store from Browser integration or copy the install link to another Chrome profile. Use the bundled extension for Edge while its listing is pending. The new popup starts in the browser language and follows the desktop once connected.
+
+Back up your library, exit Lanyfolio and extract the whole archive. Enable integration again if you move the app. Stores review updates separately. Use only one copy per profile.
+
 【v0.1.1  Browser store compatibility】
 The desktop app now accepts the Chrome Web Store and Edge Add-ons extension IDs as well as the bundled unpacked extension. Enable only one copy per profile. The store package declares Simplified Chinese explicitly.
 

@@ -5,14 +5,28 @@ const ENGLISH_JSON: &str = include_str!("../ui/en.json");
 static ENGLISH: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(ENGLISH_JSON).expect("invalid ui/en.json"));
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Language {
-    #[default]
     Chinese,
     English,
 }
 
+impl Default for Language {
+    fn default() -> Self {
+        // The UI language can differ from Windows regional formatting.
+        Self::from_windows_id(unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() })
+    }
+}
+
 impl Language {
+    pub(crate) fn from_windows_id(id: u16) -> Self {
+        // All Chinese variants share primary language 0x04.
+        match id & 0x03ff {
+            0x04 => Self::Chinese,
+            _ => Self::English,
+        }
+    }
+
     pub fn read(home: &Path) -> Self {
         fs::read(home.join("appearance.json"))
             .ok()

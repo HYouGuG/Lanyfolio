@@ -91,6 +91,19 @@ fn explorer_moves_and_renames() {
     assert_eq!(moved.query(&json!({"q":"更新标题 笔记"}))["total"], 1);
 }
 #[test]
+fn system_language_and_chrome_store_follow_the_desktop_locale() {
+    use crate::{desktop::App, Language};
+    let home = Temp::new();
+    let mut app = App::new(&home.0);
+    for (id, expected) in [(0x0804,"zh-CN"), (0x0404,"zh-CN"), (0x0409,"en"), (0x0407,"en")] {
+        app.language = Language::from_windows_id(id);
+        let link = app.dispatch(&json!({"op":"chromeStore","copy":true,"url":"https://example.org/"})).unwrap();
+        assert_eq!(link, format!("https://chromewebstore.google.com/detail/khjbkmaijhdlgjnofhbblefoalambfdi?hl={expected}"));
+    }
+    assert!(!home.0.join("library.json").exists());
+}
+
+#[test]
 fn language_persists_across_restarts_and_legacy_settings() {
     use crate::{desktop::App, Language};
     let home = Temp::new();
@@ -98,7 +111,7 @@ fn language_persists_across_restarts_and_legacy_settings() {
     fs::write(&path, br#"{"width":240,"dark":true}"#).unwrap();
     let mut app = App::new(&home.0);
     let read = json!({"op":"appearance"});
-    assert_eq!(app.dispatch(&read).unwrap()["language"], "zh-CN");
+    assert_eq!(app.dispatch(&read).unwrap()["language"], Language::default().code());
     let mut prefs = json!({"op":"appearance","language":"en","width":240,"dark":true,
         "hideUrls":true,"highlightDomains":false});
     let saved = app.dispatch(&prefs).unwrap();

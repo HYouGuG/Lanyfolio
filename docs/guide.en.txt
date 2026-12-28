@@ -1,11 +1,11 @@
-Lanyfolio · Windows x64 user guide
+Lanyfolio v0.1.2 · Windows x64 user guide
 
 【01  Your first library】
 Choose a dedicated local folder on the welcome screen. You can start with an empty folder or a folder containing Windows .url shortcuts. Keep the library separate from the program. Back up an existing library before opening it.
 
 Each bookmark is a real shortcut. Open it from Lanyfolio or double-click it in File Explorer. Keep the hidden .leafmark folder with the library. It holds your index, groups and other details.
 
-Use the language button on the welcome screen or go to Settings → Language. Switching languages leaves bookmark titles, folder names, tags and notes unchanged.
+Lanyfolio starts in Simplified Chinese on Chinese Windows installations and English otherwise, using your Windows display language. Use the language button on the welcome screen or go to Settings → Language. Switching languages leaves bookmark titles, folder names, tags and notes unchanged.
 
 【02  Import, export and switch libraries】
 Export bookmarks from Chrome, Edge or Firefox as HTML. In Settings → Browser bookmarks, select Import HTML and choose that file. Repeat for other browser profiles. Import keeps the folder structure and skips duplicate and invalid URLs. Use Save anyway when adding individual copies of an existing URL.
@@ -64,7 +64,8 @@ Lanyfolio detects registered desktop browsers and regular profiles for supported
 Store builds require desktop v0.1.1 or later. Enable only one copy of Save to Lanyfolio per profile. Skip step 2 if installed from a store.
 
 1. Keep the desktop app in a stable location and choose a library. Under Settings → Browser integration → Manage, select Enable integration. This registers the lanyfolio:// protocol and local messaging helper for your Windows account.
-2. Open chrome://extensions or edge://extensions, enable Developer mode, choose Load unpacked and select the extension folder beside 览页.exe. Repeat for each profile.
+2. Choose Chrome Web Store to install, or use Copy install link and paste it in your preferred Chrome profile. While the Edge listing is pending, use the bundled extension.
+For manual installation, open chrome://extensions or edge://extensions, enable Developer mode, choose Load unpacked and select the extension folder beside 览页.exe. Repeat for each profile.
 3. On a web page click the extension or press Alt + Shift + L, choose Save to Lanyfolio and confirm in the desktop app. On restricted pages, paste a regular web URL instead.
 4. Open a link in Quick groups to launch a new tab in the current profile. You can collapse groups. Refresh retrieves saved groups, tiles, theme and language, even when the desktop window is closed. If disconnected, the popup initially uses the browser language.
 
